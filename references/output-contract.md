@@ -48,4 +48,6 @@ Do not inflate the knowledge directory by duplicating large raw archives or exis
 
 For experimental PDF runs, check `status` in the result and run-status files before using the data. `records` includes in-scope observations with missing conditions marked in `missing_conditions`. Inspect `pending_scope` for unresolved assignments and `excluded_scope` for a documented reason for exclusion. In-profile results may still need scientific review. Linked electrode firing fields in `conditions` have a `preparation_evidence` object with `method` and `applies_to` page anchors. EIS protocol links are recorded separately in `protocol_evidence`.
 
+Check the preparation step before comparing firing temperatures. When the paper specifies firing the assembled cell, the `assembly_firing_*` fields describe the assembly. A separate comparison specimen can carry its own preparation evidence and gas. A later exposure or operational dwell stays with the test conditions.
+
 Profile changes refresh candidates from cached pages automatically using the profile fingerprint. Use a full rebuild when page extraction, OCR merging, dataset profiling or output schema requires re-reading sources. Path-only moves and newly added sources remain incremental; existing verified facts and decisions are preserved.

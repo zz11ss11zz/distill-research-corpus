@@ -84,3 +84,41 @@ class ElectrodePreparationTests(unittest.TestCase):
         self.assertEqual(second["preparation_evidence"]["applies_to"]["page"],6)
         for row in (conflict,wrong_mix,ambiguous):
             self.assertNotIn("preparation_evidence",row)
+
+    def test_preparation_passages_and_microscopy_captions_are_not_competing_cell_recipes(self):
+        pages = [{"page":2,"text":"OP4 slurry was printed onto one side and fired at 920 °C for 3 h to form a single cell. "
+                               "Aged OP4 electrodes were annealed after exposure at 650 °C for 70 h."},
+                 {"page":6,"text":"Figure 3b shows the surface SEM image of the OP4 cathode fired at 920 °C for 3 h."}]
+        prep = electrode_preparations(pages)
+        cell = self.row(sample="OP4 full cell",kind="full_cell",
+                        fabrication={"temperature_C":920,"duration_h":3,"electrode_firing_method":"as printed"})
+        surface = self.row(sample="OP4 cathode",kind="cathode",method="surface SEM")
+        surface["evidence"] = [{"page":6,"text":"Figure 3b shows pores."}]
+        powder = self.row(sample="OP4 dense bar",kind="cathode",method="SEM")
+        powder["evidence"] = [{"page":6,"text":"Figure 3a shows grains."}]
+        apply_preparations({"records":[cell,surface,powder]},prep,6)
+        self.assertEqual(cell["conditions"]["electrode_firing_temperature_C"],920)
+        self.assertEqual(cell["conditions"]["fabrication"],{"temperature_C":920,"duration_h":3,"electrode_firing_method":"as printed"})
+        self.assertNotIn("preparation_review_candidates",cell)
+        self.assertEqual(surface["preparation_evidence"]["method"]["page"],6)
+        self.assertNotIn("preparation_evidence",powder)
+
+    def test_assembly_conditions_require_the_same_stack_and_measured_figure(self):
+        prep = electrode_preparations([
+            {"page":2,"text":"The membrane electrode assembly (Ni-YSZ|SDC|AB-CD) was fired at 970 °C for 4 h."},
+            {"page":5,"text":"A single cell with the configuration Ni-YSZ|YSZ|SDC|AB-CD was used. Figure 9 shows its power curves."}])
+        def cell(stack,figure):
+            r = self.row(sample="AB-CD full cell",kind="full_cell",cell=stack)
+            r["page"] = 5
+            r["measurement_evidence"] = {"page":5,"text":f"Figure {figure}: power curve."}
+            return r
+        target = cell("Ni-YSZ|YSZ|SDC|AB-CD",9)
+        wrong = cell("Ni-YSZ|Other|SDC|AB-CD",9)
+        different = cell("Ni-YSZ|YSZ|SDC|AB-CD",3)
+        apply_preparations({"records":[target,wrong,different]},prep,6)
+        self.assertEqual(target["conditions"]["assembly_firing_temperature_C"],970)
+        self.assertEqual(target["conditions"]["assembly_firing_duration_h"],4)
+        self.assertEqual(target["preparation_evidence"]["step_role"],"assembly_firing")
+        self.assertNotIn("electrode_firing_temperature_C",target["conditions"])
+        self.assertNotIn("preparation_evidence",wrong)
+        self.assertNotIn("preparation_evidence",different)

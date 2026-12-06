@@ -20,10 +20,57 @@ OTHER_PART = re.compile(r"electrolyte|anode|precursor|powder|substrate")
 FIGURE = re.compile(r"\b(fig(?:ure)?|table)\.?\s*(\d+)([a-z]?)\b", re.I)
 SERIES_PREFIX = re.compile(r"(?<![\w.])((?:\d+(?:\.\d+)?\s*(?:,\s*(?:and\s+)?|\band\s+))+)$", re.I)
 COMPARISON = re.compile(r"\b(?:compared (?:to|with)|than (?:that|those|the)|versus|counterpart)\b", re.I)
+MICROSCOPY = re.compile(r"\bSEM\b|micrograph|cross[- ]section|microscop|morpholog", re.I)
+ASSEMBLY = re.compile(r"\b(?:membrane electrode assembl\w+|assembled (?:cell|device)s?|MEAs?)\b", re.I)
 
 
 def figures(text):
     return {("table" if m[1].lower() == "table" else "fig", m[2], m[3].lower()) for m in FIGURE.finditer(text)}
+
+
+def same_figure(refs, text):
+    return any(a[:2] == b[:2] and (not a[2] or not b[2] or a[2] == b[2])
+               for a in refs for b in figures(text))
+
+
+def microscopy_context(pages):
+    index = []
+    for page, sentences in pages:
+        for i, sentence in enumerate(sentences):
+            if not MICROSCOPY.search(sentence) or not figures(sentence) or not re.search(r"cathodes?|electrodes?",sentence,re.I):
+                continue
+            quote = sentence
+            if i+1 < len(sentences) and not figures(sentences[i+1]) and re.search(r"electrode|cathode",sentences[i+1],re.I):
+                quote += " " + sentences[i+1]
+            index.append({"page":page,"text":quote})
+    return index
+
+
+def stack_layers(stack):
+    return [re.sub(r"\s+\d+$","",re.sub(r"(?<=[A-Za-z0-9])e(?=[A-Z]{2})","-",normal(part))).strip("., ")
+            for part in re.split(r"[|/]|(?<=[A-Za-z0-9])j(?=[A-Z])",stack)]
+
+
+def assembly_results(method_text, pages):
+    # Compare named end electrodes and the ordered internal layers. An abbreviated
+    # methods stack may omit an interlayer that the results explicitly identify.
+    stacks = re.compile(r"[A-Z][A-Za-z0-9–−-]*(?:(?:[|/]|j)[A-Z][A-Za-z0-9–−-]*){2,}")
+    methods = [stack_layers(s) for s in stacks.findall(method_text)]
+    results = []
+    for page,sentences in pages:
+        for i,s in enumerate(sentences):
+            if not re.search(r"single.cell|full.cell|assembled cell",s,re.I):
+                continue
+            for printed in stacks.findall(s):
+                layers = stack_layers(printed)
+                for expected in methods:
+                    interior = iter(layers[1:-1])
+                    if layers[0] != expected[0] or layers[-1] != expected[-1] or not all(x in interior for x in expected[1:-1]):
+                        continue
+                    excerpt = " ".join(sentences[i:i+3])
+                    if figures(excerpt) and re.search(r"power|I[–e-]V|current[- ]voltage",excerpt,re.I):
+                        results.append({"page":page,"text":excerpt,"layers":layers})
+    return results
 
 
 def mentions_temperature(text):
@@ -76,7 +123,7 @@ def normal(text):
 
 
 def cell_kind(text):
-    if re.search(r"symmetr(?:ic|ical)|both (?:sides|surfaces|faces)|identical electrodes", text, re.I):
+    if re.search(r"symmetr(?:ic|ical)|both (?:sides|surfaces|faces)|identical (?:[\w−–-]+ )?(?:electrode|cathode)s?\b", text, re.I):
         return "symmetric_cell"
     if re.search(r"single[- ]cell|full[- ]cell|anode[- ]support|anode.{0,12}electrolyte.{0,12}cathode", text, re.I):
         return "full_cell"
@@ -96,29 +143,47 @@ def quarantine(row, reason, confirmed=None):
                 remove(value, path)
                 if not value:
                     del node[key]
-            elif ((THERMAL_FIELD.search(terms) or
-                   (parents and re.search(r"fabrication|electrode_preparation|cathode_preparation", terms)
-                    and re.search(r"temperature|duration|atmosphere|gas|hold_time", key, re.I)))
-                  and re.search(r"cathode|electrode|fabrication|preparation", terms)) or (key in {
-                      "firing_temperature_C", "firing_duration_h", "firing_atmosphere"}):
+            elif (re.search(r"temperature|duration|atmosphere|gas|hold_time",key,re.I)
+                  and ((re.search(r"cathode|electrode|assembly|fabrication|preparation",terms)
+                        and (THERMAL_FIELD.search(terms) or (parents and re.search(r"fabrication|preparation",terms))))
+                       or key in {"firing_temperature_C","firing_duration_h","firing_atmosphere"})):
+                suffix = next((s for s in ("temperature_C","duration_h","atmosphere") if key.endswith(s)),None)
+                subject = "assembly" if "assembly" in terms else "electrode"
+                prefix = "comparator_" if "comparator" in terms else "comparison_" if "comparison" in terms else ""
+                canon = prefix + subject + "_firing_" + (suffix or "")
+                if confirmed and canon in confirmed and confirmed[canon] == value:
+                    continue
                 value = node.pop(key)
                 if not confirmed or confirmed.get(".".join(path)) != value:
                     rejected[".".join(path)] = value
     remove(row["conditions"], [])
     if rejected:
-        row.setdefault("preparation_review_candidates", []).append({"reason": reason, "fields": rejected})
+        item = {"reason": reason, "fields": rejected}
+        if item not in row.setdefault("preparation_review_candidates", []):
+            row["preparation_review_candidates"].append(item)
     return bool(rejected)
 
 
 def electrode_preparations(pages):
     output = []
-    for page in pages:
-        source_sentences = re.split(r"(?<=[.!?;])(?<!Fig\.)(?<!Tab\.)\s+(?=[A-Z0-9])", " ".join(page["text"].split()))
+    indexed = [(p["page"],re.split(r"(?<=[.!?;])(?<!Fig\.)(?<!Tab\.)\s+(?=[A-Z0-9])",
+                                   " ".join(p["text"].split()))) for p in pages]
+    microscopy = microscopy_context(indexed)
+    for page_number, source_sentences in indexed:
         sentences = [normal(s) for s in source_sentences]
         for index, sentence in enumerate(sentences):
             heat = FIRING.search(sentence)
             if not heat:
                 continue
+            if re.search(r"(?:post[- ]test|after (?:aging|exposure|measurement|testing)|(?:stability|aging|exposure) (?:study|test))",sentence,re.I):
+                continue
+            caption = ""
+            if MICROSCOPY.search(sentence):
+                if figures(sentence):
+                    caption = source_sentences[index]
+                elif index and FIGURE.fullmatch(sentences[index-1].rstrip(". ")):
+                    caption = source_sentences[index-1]+" "+source_sentences[index]
+            pictured = [a for a in microscopy if caption and same_figure(figures(caption),a["text"])]
             temps = list(TEMP.finditer(sentence))
             if len(temps) != 1 or re.search(r"\d\s*(?:[-−–]|to|or)\s*$", sentence[:temps[0].start()], re.I):
                 continue
@@ -133,7 +198,7 @@ def electrode_preparations(pages):
                     break
                 preceding.insert(0, earlier)
             context = " ".join([*preceding, sentence])
-            layer = bool(LAYER.search(sentence))
+            layer = bool(LAYER.search(sentence) or (caption and pictured))
             if not layer and not NON_LAYER.search(sentence):
                 layer = bool(preceding and CONTEXT_PREPARATION.search(preceding[-1]))
             if not layer:
@@ -169,12 +234,18 @@ def electrode_preparations(pages):
             nearby_kind = next((cell_kind(s) for s in reversed(sentences[max(0,index-6):index+1]) if cell_kind(s)), None)
             group, result_text = series_anchor(source_sentences,index)
             components = material_components(context)
+            assembly = bool(ASSEMBLY.search(sentence))
+            assembly_scopes = assembly_results(sentence,indexed) if assembly else []
             for temperature in temperatures:
                 output.append({
-                    "candidate_id": f"p{page['page']}-electrode-{len(output)+1}",
-                    "step_role": "electrode_layer_firing", "page": page["page"], "text": source_sentences[index],
+                    "candidate_id": f"p{page_number}-electrode-{len(output)+1}",
+                    "step_role": "assembly_firing" if assembly else "electrode_layer_firing",
+                    "page": page_number, "text": caption or source_sentences[index], "reported_operation": heat[0],
                     "context": context, "sample_labels": sorted(labels), "sample_components": sorted(components),
                     "series_anchor": group, "series_result": result_text, "cell_kind": nearby_kind,
+                    "caption": caption, "microscopy_evidence": pictured if caption else [
+                        a for a in microscopy if any(re.search(r"\b"+re.escape(label)+r"\b",a["text"]) for label in labels)],
+                    "assembly_results": assembly_scopes,
                     "settings": {"electrode_firing_temperature_C": temperature, **settings},
                 })
     return output
@@ -206,9 +277,25 @@ def apply_preparations(result, preparations, page_count):
             continue
         identity = normal(sample + " " + str(row.get("role_evidence", {}).get("text", "")))
         requested = set(link for link in links if isinstance(link, str)) if isinstance(links, list) else set()
+        result_texts = [e["text"] for e in [row.get("measurement_evidence"), *row.get("evidence",[])]
+                        if isinstance(e,dict) and e.get("page") == result_page and isinstance(e.get("text"),str)]
+        refs = figures(" ".join(result_texts))
+        imaging = MICROSCOPY.search(str(conditions.get("method",""))+" "+" ".join(result_texts)) is not None
+        matched_scopes = {}
         possible = []
         for candidate in preparations:
             if kind and candidate["cell_kind"] and candidate["cell_kind"] != kind:
+                continue
+            if candidate["step_role"] == "assembly_firing":
+                if role != "full_cell" or not isinstance(configuration,str):
+                    continue
+                scopes = [a for a in candidate["assembly_results"] if a["page"] == result_page
+                          and same_figure(refs,a["text"]) and a["layers"] == stack_layers(configuration)]
+                if scopes:
+                    matched_scopes[candidate["candidate_id"]] = scopes[0]
+                    possible.append(candidate)
+                continue
+            if candidate.get("caption") and (not imaging or not same_figure(refs,candidate["caption"])):
                 continue
             # Match the prepared phase name/alias on the result side, never
             # an electrolyte label found somewhere else in the cell stack.
@@ -217,10 +304,14 @@ def apply_preparations(result, preparations, page_count):
             paired = any(matches_components(pair,sample,candidate["text"]) for pair in candidate.get("sample_components",[]))
             if not matches and not paired:
                 continue
+            if imaging:
+                scopes = [a for a in candidate.get("microscopy_evidence",[]) if same_figure(refs,a["text"])]
+                if scopes and (candidate.get("caption") or (kind and kind == candidate["cell_kind"])):
+                    matched_scopes[candidate["candidate_id"]] = scopes[0]
             possible.append(candidate)
-        result_texts = [e["text"] for e in [row.get("measurement_evidence"), *row.get("evidence",[])]
-                        if isinstance(e,dict) and e.get("page") == result_page and isinstance(e.get("text"),str)]
-        refs = figures(" ".join(result_texts))
+        captions = [c for c in possible if c.get("caption") and same_figure(refs,c["caption"])]
+        if captions:
+            possible = captions
         series = [c for c in possible if refs & figures(c.get("series_anchor",""))]
         other_series = (not series and refs and any(refs & figures(c.get("series_anchor","")) for c in preparations)
                         and possible and all(c.get("series_anchor") for c in possible))
@@ -247,11 +338,13 @@ def apply_preparations(result, preparations, page_count):
         linked = [c for c in possible if c["candidate_id"] in requested]
         test_context = " ".join(str(v) for v in (row.get("evidence"), row.get("measurement_evidence"),
                                                  conditions.get("method"), conditions.get("normalization")))
-        if len(possible) == 1 and (linked or series):
+        if len(possible) == 1 and (linked or series or possible[0]["candidate_id"] in matched_scopes):
             selected = possible[0]
         elif (not requested and len(possible) == 1 and kind and possible[0]["cell_kind"] == kind
               and (role in {"full_cell", "symmetric_cell"} or
-                   re.search(r"\b(?:EIS|impedance|ASR|polarization resistance|power densit\w*)\b", test_context, re.I))):
+                   re.search(r"\b(?:EIS|impedance|ASR|polarization resistance|power densit\w*)\b", test_context, re.I)
+                   or (possible[0]["page"] == result_page and re.search(r"\bporous\b",possible[0]["text"],re.I)
+                       and re.search(r"\bporous\b",str(row.get("value")),re.I)))):
             selected = possible[0]
         else:
             rejected = quarantine(row, "electrode preparation or configuration binding unresolved") if preparations or requested else False
@@ -261,6 +354,19 @@ def apply_preparations(result, preparations, page_count):
                     missing.append("electrode_preparation_binding")
             continue
         fields = dict(selected["settings"])
+        if selected["step_role"] == "assembly_firing":
+            fields = {k.replace("electrode_firing","assembly_firing"):v for k,v in fields.items()}
+        comparator_source = None
+        comparator = configuration.get("comparator") if isinstance(configuration,dict) else None
+        if isinstance(comparator,str) and isinstance(configuration.get("tested"),str):
+            comparator_kind = cell_kind(comparator)
+            if comparator_kind and comparator_kind != kind and re.search(r"compar|versus",str(row.get("measurement_evidence")),re.I):
+                alternatives = [c for c in preparations if c["cell_kind"] == comparator_kind and not c.get("caption")
+                                and any(re.search(r"\b"+re.escape(label)+r"\b",normal(comparator)) for label in c["sample_labels"])]
+                if len(alternatives) == 1:
+                    other = alternatives[0]
+                    fields.update({"comparator_"+k:v for k,v in other["settings"].items()})
+                    comparator_source = {"page":other["page"],"text":other["text"]}
         if series and selected["series_result"]:
             comparison = re.split(COMPARISON,normal(selected["series_result"]),maxsplit=1)
             if len(comparison) == 2:
@@ -271,7 +377,7 @@ def apply_preparations(result, preparations, page_count):
                     fields["comparison_electrode_firing_temperature_C"] = comparator.pop()
         conflicting = [k for k, v in fields.items() if conditions.get(k) is not None and conditions[k] != v]
         if conflicting:
-            quarantine(row, "reader condition conflicts with linked preparation source")
+            quarantine(row, "reader condition conflicts with linked preparation source",fields)
             row.setdefault("missing_conditions", []).append("electrode_preparation_binding")
         # A linked step is authoritative for the fields documented there.
         # Quarantine alternative spellings/nested conditions (including a gas
@@ -283,7 +389,8 @@ def apply_preparations(result, preparations, page_count):
                 missing.remove("electrode_preparation_binding")
         conditions.update(fields)
         conditions["preparation_step_role"] = selected["step_role"]
-        absent = [k for k in ("electrode_firing_duration_h", "electrode_firing_atmosphere") if k not in fields]
+        prefix = "assembly_firing" if selected["step_role"] == "assembly_firing" else "electrode_firing"
+        absent = [k for k in (prefix+"_duration_h",prefix+"_atmosphere") if k not in fields]
         missing = row.setdefault("missing_conditions", [])
         for field in absent:
             if field not in missing:
@@ -292,6 +399,17 @@ def apply_preparations(result, preparations, page_count):
         row["preparation_evidence"] = {"candidate_id": selected["candidate_id"], "step_role": selected["step_role"],
                                        "sample_labels": selected["sample_labels"], "method": method,
                                        "applies_to": result_anchor}
+        row["preparation_evidence"]["reported_operation"] = selected["reported_operation"]
+        if comparator_source:
+            row["preparation_evidence"]["comparator_method"] = comparator_source
+            if comparator_source not in row["evidence"]:
+                row["evidence"].append(comparator_source)
+        if selected["candidate_id"] in matched_scopes:
+            specimen_source = matched_scopes[selected["candidate_id"]]
+            scope = {key:specimen_source[key] for key in ("page","text")}
+            row["preparation_evidence"]["specimen"] = scope
+            if scope not in row["evidence"]:
+                row["evidence"].append(scope)
         if method not in row["evidence"]:
             row["evidence"].append(method)
         if series:
