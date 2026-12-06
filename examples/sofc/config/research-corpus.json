@@ -93,6 +93,7 @@
           ]
         },
         "peak_power_density": {
+          "atmosphere_protocol": "cell_power",
           "measurement_contract": {
             "quantity_ids": ["peak_power_density", "peak_power_density_ratio"],
             "numeric_dimensions": {

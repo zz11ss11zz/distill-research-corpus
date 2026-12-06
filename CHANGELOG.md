@@ -4,6 +4,7 @@
 
 - Check the quantity actually reported, its source and its unit against the target property's measurement contract. Keep auxiliary fit and characterization parameters traceable. Distinguish total and component electrode resistances.
 - Link electrode firing conditions from the preparation section to results for the matching specimen and cell. Preserve the fabrication and result pages and record unresolved assignments for review.
+- Use the figure, specimen and preparation series to distinguish electrodes with the same composition fired at different temperatures. Check whether a reported gas applies to the cell power test before exporting it as an operating condition.
 
 ## 0.6.7
 

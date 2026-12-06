@@ -55,3 +55,32 @@ class ElectrodePreparationTests(unittest.TestCase):
         selected, = self.preparation(text)
         self.assertEqual(selected["settings"]["electrode_firing_temperature_C"],870)
         self.assertEqual(selected["text"],text)
+
+    def test_same_page_composite_series_require_the_figure_and_primary_firing_setting(self):
+        prep = electrode_preparations([{"page":4, "text":
+            "The PX+ZT cathodes on both faces were fired at 810 °C in oxygen for 1 h. "
+            "Figure 11 shows the composition series. At 610 °C the resistance is 0.4. "
+            "For the PX+ZT 82 composite cathodes, specimens were sintered at 790, 830, and 870 °C in air for 3 h. "
+            "The firing series is displayed in Figure 12. The cathode fired at 830 °C gave resistance values of "
+            "0.2 and 0.3, lower than those of the composite fired at 790 °C."}])
+        def measurement(figure, value, sample="PX+ZT 82", detail=""):
+            row = self.row(sample=sample,kind="composite_cathode",cell="PX+ZT|ZT|PX+ZT")
+            row["value"] = value
+            row["measurement_evidence"] = {"page":6, "text":f"Figure {figure}, R at 790 °C. {detail}"}
+            return row
+        first = measurement(11,0.4)
+        second = measurement(12,0.3)
+        conflict = measurement(12,0.2,detail="Film fired at 790 °C.")
+        wrong_mix = measurement(12,0.2,sample="PX+ZT 28")
+        wrong_mix["conditions"]["method"] = "EIS"
+        ambiguous = measurement(12,0.5)
+        apply_preparations({"records":[first,second,conflict,wrong_mix,ambiguous]},prep,6)
+        self.assertEqual(first["conditions"]["electrode_firing_temperature_C"],810)
+        self.assertEqual(first["conditions"]["electrode_firing_atmosphere"],"oxygen")
+        self.assertEqual(second["conditions"]["electrode_firing_temperature_C"],830)
+        self.assertEqual(second["conditions"]["comparison_electrode_firing_temperature_C"],790)
+        self.assertEqual(second["conditions"]["electrode_firing_atmosphere"],"air")
+        self.assertEqual(second["preparation_evidence"]["series"]["page"],4)
+        self.assertEqual(second["preparation_evidence"]["applies_to"]["page"],6)
+        for row in (conflict,wrong_mix,ambiguous):
+            self.assertNotIn("preparation_evidence",row)

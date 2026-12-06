@@ -80,6 +80,13 @@ the contract's operation and two original-source operands. Each operand has quan
 identity (material/condition before or after), page and text. Two fitted slopes or a kinetic
 exponent cannot establish a comparison of two resistances.
 
+For a target with atmosphere_protocol=cell_power, provide power_atmosphere_evidence
+{applicability,page,text}. Use applicability power_test, all_cell_tests, other_protocol
+or unresolved and one contiguous quotation on its physical PDF page. The source must
+assign the gas to the power/I–V test itself or expressly to all cell measurements.
+Preserve an atmosphere specified only for EIS as other_protocol evidence; do not splice
+gas text and power text across separate tests or paragraphs.
+
 preparation_candidates index original heat-treatment excerpts. For a result on a fabricated
 electrode or cell, match the deposited electrode, exact material/aliases, device construction,
 and firing history. Read the method context, results tables, captions and any fabrication
@@ -253,7 +260,9 @@ def _codex_batch(directory, images, text_pages, targets, start, stop, candidates
                   "in a shared series and restore any missing result-side protocol references. "
                   "Cross-check preparation links for each electrode in a result series against its firing "
                   "step, sample, device, atmosphere, duration and physical pages. Audit measured_quantity "
-                  "and its evidence independently for every target with a measurement contract.")
+                  "and its evidence independently for every target with a measurement contract. "
+                  "Recheck the original contiguous power_atmosphere_evidence and its test "
+                  "applicability individually for each target that requires it.")
         request["unverified_draft"] = draft
     _run(command, INSTRUCTIONS + "\n" + scope + "\n" + json.dumps(request, ensure_ascii=False), directory)
     if not output.is_file():

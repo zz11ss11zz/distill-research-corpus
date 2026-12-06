@@ -11,6 +11,7 @@ import re
 from tempfile import TemporaryDirectory
 
 from evidence_audit import digest, write_atomic
+from power_atmosphere import check_power_atmosphere
 from quantity_contract import anchored, quantity_decision, validate_contract
 from validate_source_reading import validate
 
@@ -95,6 +96,8 @@ def effective_targets(rules):
         for name, spec in targets.items():
             if name in defaults:
                 spec.setdefault("measurement_contract", defaults[name]["measurement_contract"])
+                if "atmosphere_protocol" in defaults[name]:
+                    spec.setdefault("atmosphere_protocol", defaults[name]["atmosphere_protocol"])
     for spec in targets.values():
         if "measurement_contract" in spec:
             validate_contract(spec["measurement_contract"])
@@ -141,6 +144,8 @@ def classify(reading, doc, targets, scope):
     for source_row in reading["records"]:
         row = dict(source_row)
         prop = row["property"]
+        if targets[prop].get("atmosphere_protocol") == "cell_power":
+            check_power_atmosphere(row, doc["pages"])
         conditions = row["conditions"]
         group, scope_reasons = scope_group(row, scope, pages)
         contract = targets[prop].get("measurement_contract")
@@ -276,7 +281,7 @@ def run_batch(root, output, manifest, force=False):
                 raise ValueError("Duplicate PDF hash in canonical inventory")
             scripts = Path(__file__).resolve().parent
             versions = [file_hash(scripts / name) for name in (
-                "pdf_semantic_reader.py", "experimental_batch.py", "quantity_contract.py",
+                "pdf_semantic_reader.py", "experimental_batch.py", "quantity_contract.py", "power_atmosphere.py",
                 "electrode_preparation.py", "validate_source_reading.py", "../VERSION")]
             recipe = digest([scope["profile_sha256"], targets, selection, versions, reader.reader_fingerprint()])
             cache = output / ".pdf_reading_cache"

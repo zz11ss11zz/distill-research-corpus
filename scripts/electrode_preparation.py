@@ -17,6 +17,58 @@ EXCLUDE_ALIAS = {"SEM", "EIS", "XRD", "AC", "DC", "SOFC"}
 APPLICABLE = {"cathode", "composite_cathode", "full_cell", "symmetric_cell"}
 THERMAL_FIELD = re.compile(r"fir(?:e|ed|ing)|sinter|calcination|heat_treatment|anneal")
 OTHER_PART = re.compile(r"electrolyte|anode|precursor|powder|substrate")
+FIGURE = re.compile(r"\b(fig(?:ure)?|table)\.?\s*(\d+)([a-z]?)\b", re.I)
+SERIES_PREFIX = re.compile(r"(?<![\w.])((?:\d+(?:\.\d+)?\s*(?:,\s*(?:and\s+)?|\band\s+))+)$", re.I)
+COMPARISON = re.compile(r"\b(?:compared (?:to|with)|than (?:that|those|the)|versus|counterpart)\b", re.I)
+
+
+def figures(text):
+    return {("table" if m[1].lower() == "table" else "fig", m[2], m[3].lower()) for m in FIGURE.finditer(text)}
+
+
+def mentions_temperature(text):
+    """Row-side explicit firing setting, excluding operating temperatures and comparators."""
+    text = re.split(COMPARISON, normal(text), maxsplit=1)[0]
+    values = set()
+    for m in TEMP.finditer(text):
+        left = text[max(0,m.start()-55):m.start()]
+        right = text[m.end():m.end()+28]
+        if (re.search(FIRING.pattern + r"(?:\s+(?:temperature|of|at|was|is|to|the)){0,5}\s*$",left,re.I)
+            or re.match(r"^\s*[- ]?\s*(?:fir(?:ing|ed)|sinter(?:ing|ed))\b",right,re.I)):
+            values.add(float(m[1]))
+    return values
+
+
+def series_anchor(sentences, index):
+    """A figure/table explicitly introduced by the paragraph following preparation."""
+    group = []
+    for offset,sentence in enumerate(sentences[index+1:index+4],index+1):
+        if FIRING.search(sentence) and TEMP.search(sentence):
+            break
+        group.append(sentence)
+        if figures(sentence):
+            following = sentences[offset+1:offset+2]
+            return (" ".join(group), following[0] if following and not figures(following[0]) else "")
+    return "", ""
+
+
+def material_components(text):
+    # Some embedded PDF fonts render punctuation between phase acronyms as a
+    # lowercase letter. Require both phases for such a composite, not one token.
+    return {tuple(m.groups()) for m in re.finditer(
+        r"(?<![A-Za-z])([A-Z][A-Z0-9]{1,12})\s*(?:[+:|−–-]|[a-z](?=[A-Z]))\s*([A-Z][A-Z0-9]{1,12})(?![a-zA-Z])",text)}
+
+
+def matches_components(pair, specimen, source):
+    if not all(re.search(r"(?<![A-Za-z0-9])"+re.escape(phase)+r"(?![A-Za-z0-9])",specimen) for phase in pair):
+        return False
+    # A suffix on a composite (e.g. XY–ZT 82) identifies its formulation
+    # within a series. Two shared phases alone cannot identify that specimen.
+    family = re.escape(pair[0]) + r"\s*(?:[+:|−–-]|[a-z])\s*" + re.escape(pair[1])
+    suffix = re.search(family + r"\s+(\d{2,3})\s+composite\b", normal(source))
+    if not suffix:
+        return True
+    return bool(re.search(family + r"\s+" + suffix[1] + r"\b", specimen))
 
 
 def normal(text):
@@ -31,7 +83,7 @@ def cell_kind(text):
     return None
 
 
-def quarantine(row, reason):
+def quarantine(row, reason, confirmed=None):
     """Keep rejected electrode preparation values inspectable outside confirmed conditions."""
     rejected = {}
     def remove(node, parents):
@@ -49,7 +101,9 @@ def quarantine(row, reason):
                     and re.search(r"temperature|duration|atmosphere|gas|hold_time", key, re.I)))
                   and re.search(r"cathode|electrode|fabrication|preparation", terms)) or (key in {
                       "firing_temperature_C", "firing_duration_h", "firing_atmosphere"}):
-                rejected[".".join(path)] = node.pop(key)
+                value = node.pop(key)
+                if not confirmed or confirmed.get(".".join(path)) != value:
+                    rejected[".".join(path)] = value
     remove(row["conditions"], [])
     if rejected:
         row.setdefault("preparation_review_candidates", []).append({"reason": reason, "fields": rejected})
@@ -59,15 +113,18 @@ def quarantine(row, reason):
 def electrode_preparations(pages):
     output = []
     for page in pages:
-        source_sentences = re.split(r"(?<=[.!?;])\s+(?=[A-Z0-9])", " ".join(page["text"].split()))
+        source_sentences = re.split(r"(?<=[.!?;])(?<!Fig\.)(?<!Tab\.)\s+(?=[A-Z0-9])", " ".join(page["text"].split()))
         sentences = [normal(s) for s in source_sentences]
         for index, sentence in enumerate(sentences):
             heat = FIRING.search(sentence)
             if not heat:
                 continue
             temps = list(TEMP.finditer(sentence))
-            if len(temps) != 1 or re.search(r"\d\s*(?:[-−–]|to|or|and)\s*$", sentence[:temps[0].start()], re.I):
+            if len(temps) != 1 or re.search(r"\d\s*(?:[-−–]|to|or)\s*$", sentence[:temps[0].start()], re.I):
                 continue
+            series = SERIES_PREFIX.search(sentence[:temps[0].start()])
+            temperatures = [float(s) for s in re.findall(r"\d+(?:\.\d+)?",series[1])] if series else []
+            temperatures.append(float(temps[0][1]))
             # Keep locally relevant sample preparation context. An intervening heat
             # treatment begins a new specimen/stage unless this sentence identifies it.
             preceding = []
@@ -96,10 +153,10 @@ def electrode_preparations(pages):
             labels = material_labels(sentence)
             if not labels:
                 labels = material_labels(" ".join(preceding))
-            settings = {"electrode_firing_temperature_C": float(temps[0][1])}
+            settings = {}
             # Time and gas must belong to this firing clause, not an earlier
             # drying step or the atmosphere used to measure performance.
-            clause = re.split(r";|\b(?:then|subsequently)\b|,\s*(?:and|while)\b", sentence[heat.start():], maxsplit=1, flags=re.I)[0]
+            clause = re.split(r";|\b(?:then|subsequently)\b|,\s*(?:and|while)\s+(?=[A-Za-z])", sentence[heat.start():], maxsplit=1, flags=re.I)[0]
             if not TEMP.search(clause):
                 continue
             holds = list(HOLD.finditer(clause))
@@ -110,12 +167,16 @@ def electrode_preparations(pages):
             if len(gases) == 1:
                 settings["electrode_firing_atmosphere"] = gases.pop()
             nearby_kind = next((cell_kind(s) for s in reversed(sentences[max(0,index-6):index+1]) if cell_kind(s)), None)
-            output.append({
-                "candidate_id": f"p{page['page']}-electrode-{len(output)+1}",
-                "step_role": "electrode_layer_firing", "page": page["page"], "text": source_sentences[index],
-                "context": context, "sample_labels": sorted(labels),
-                "cell_kind": nearby_kind, "settings": settings,
-            })
+            group, result_text = series_anchor(source_sentences,index)
+            components = material_components(context)
+            for temperature in temperatures:
+                output.append({
+                    "candidate_id": f"p{page['page']}-electrode-{len(output)+1}",
+                    "step_role": "electrode_layer_firing", "page": page["page"], "text": source_sentences[index],
+                    "context": context, "sample_labels": sorted(labels), "sample_components": sorted(components),
+                    "series_anchor": group, "series_result": result_text, "cell_kind": nearby_kind,
+                    "settings": {"electrode_firing_temperature_C": temperature, **settings},
+                })
     return output
 
 
@@ -132,8 +193,13 @@ def apply_preparations(result, preparations, page_count):
             continue
         conditions = row["conditions"]
         sample = normal(str(row.get("sample", "")))
-        cell = json.dumps(conditions.get("cell", conditions.get("cell_configuration", "")), ensure_ascii=False)
+        configuration = conditions.get("cell", conditions.get("cell_configuration", ""))
+        cell = json.dumps(configuration, ensure_ascii=False)
         kind = role if role in {"full_cell", "symmetric_cell"} else cell_kind(sample + " " + cell)
+        if not kind and isinstance(configuration,str):
+            layers = [s.strip() for s in re.split(r"[|/]",configuration)]
+            if len(layers) == 3 and layers[0] and layers[0] == layers[-1]:
+                kind = "symmetric_cell"
         specimen = sample + " " + str(conditions.get("specimen", ""))
         if not kind and re.search(r"\b(?:dense|sintered|pressed|rectangular|bulk) (?:bar|pellet|specimen)\b", specimen, re.I):
             quarantine(row, "electrode layer treatment does not apply to the bulk specimen")
@@ -148,34 +214,61 @@ def apply_preparations(result, preparations, page_count):
             # an electrolyte label found somewhere else in the cell stack.
             matches = [label for label in candidate["sample_labels"]
                        if re.search(r"(?<![A-Za-z0-9])"+re.escape(label)+r"(?![A-Za-z0-9])", identity)]
-            if not matches:
+            paired = any(matches_components(pair,sample,candidate["text"]) for pair in candidate.get("sample_components",[]))
+            if not matches and not paired:
                 continue
             possible.append(candidate)
-        linked = [c for c in possible if c["candidate_id"] in requested]
-        existing = conditions.get("electrode_firing_temperature_C")
+        result_texts = [e["text"] for e in [row.get("measurement_evidence"), *row.get("evidence",[])]
+                        if isinstance(e,dict) and e.get("page") == result_page and isinstance(e.get("text"),str)]
+        refs = figures(" ".join(result_texts))
+        series = [c for c in possible if refs & figures(c.get("series_anchor",""))]
+        other_series = (not series and refs and any(refs & figures(c.get("series_anchor","")) for c in preparations)
+                        and possible and all(c.get("series_anchor") for c in possible))
+        if series:
+            possible = series
+        elif other_series:
+            possible = []
         multiple = len(possible) > 1
         if multiple:
-            # An explicit result-side temperature can disambiguate otherwise
-            # identical samples, e.g. two electrodes fired at different settings.
-            temperatures = [float(m[1]) for m in TEMP.finditer(result_anchor["text"])]
-            possible = [c for c in possible if existing in temperatures and c["settings"]["electrode_firing_temperature_C"] == existing]
-            linked = [c for c in linked if c in possible]
+            temperatures = set.union(set(),*(mentions_temperature(t) for t in result_texts))
+            if series:
+                # Check the source's printed primary result as well as the reader's
+                # result locator. A comparator or a numerically equal test temperature
+                # is not evidence for the target electrode's firing setting.
+                source_temperatures = set()
+                for c in series:
+                    paragraph = re.split(COMPARISON,normal(c["series_result"]),maxsplit=1)[0]
+                    numbers = [float(n) for n in re.findall(r"(?<![\w.])\d+(?:\.\d+)?(?![\w.])",paragraph)]
+                    if row.get("value") in numbers:
+                        source_temperatures.update(mentions_temperature(paragraph))
+                if source_temperatures:
+                    temperatures = (temperatures & source_temperatures) if temperatures else source_temperatures
+            possible = [c for c in possible if c["settings"]["electrode_firing_temperature_C"] in temperatures]
+        linked = [c for c in possible if c["candidate_id"] in requested]
         test_context = " ".join(str(v) for v in (row.get("evidence"), row.get("measurement_evidence"),
                                                  conditions.get("method"), conditions.get("normalization")))
-        if len(linked) == 1 and len(possible) == 1:
-            selected = linked[0]
+        if len(possible) == 1 and (linked or series):
+            selected = possible[0]
         elif (not requested and len(possible) == 1 and kind and possible[0]["cell_kind"] == kind
               and (role in {"full_cell", "symmetric_cell"} or
                    re.search(r"\b(?:EIS|impedance|ASR|polarization resistance|power densit\w*)\b", test_context, re.I))):
             selected = possible[0]
         else:
             rejected = quarantine(row, "electrode preparation or configuration binding unresolved") if preparations or requested else False
-            if requested or multiple or rejected:
+            if requested or multiple or rejected or other_series:
                 missing = row.setdefault("missing_conditions", [])
                 if "electrode_preparation_binding" not in missing:
                     missing.append("electrode_preparation_binding")
             continue
-        fields = selected["settings"]
+        fields = dict(selected["settings"])
+        if series and selected["series_result"]:
+            comparison = re.split(COMPARISON,normal(selected["series_result"]),maxsplit=1)
+            if len(comparison) == 2:
+                comparator = mentions_temperature(comparison[1])
+                if len(comparator) == 1 and comparator.issubset({
+                    c["settings"]["electrode_firing_temperature_C"] for c in series
+                }):
+                    fields["comparison_electrode_firing_temperature_C"] = comparator.pop()
         conflicting = [k for k, v in fields.items() if conditions.get(k) is not None and conditions[k] != v]
         if conflicting:
             quarantine(row, "reader condition conflicts with linked preparation source")
@@ -184,7 +277,10 @@ def apply_preparations(result, preparations, page_count):
         # Quarantine alternative spellings/nested conditions (including a gas
         # copied from a different cell) before restoring its canonical values.
         else:
-            quarantine(row, "replaced by source-anchored electrode preparation")
+            quarantine(row, "replaced by source-anchored electrode preparation",fields)
+            missing = row.get("missing_conditions",[])
+            if "electrode_preparation_binding" in missing:
+                missing.remove("electrode_preparation_binding")
         conditions.update(fields)
         conditions["preparation_step_role"] = selected["step_role"]
         absent = [k for k in ("electrode_firing_duration_h", "electrode_firing_atmosphere") if k not in fields]
@@ -198,3 +294,11 @@ def apply_preparations(result, preparations, page_count):
                                        "applies_to": result_anchor}
         if method not in row["evidence"]:
             row["evidence"].append(method)
+        if series:
+            anchor = {"page": selected["page"], "text": selected["series_anchor"]}
+            row["preparation_evidence"]["series"] = anchor
+            if anchor not in row["evidence"]:
+                row["evidence"].append(anchor)
+            if selected["series_result"]:
+                primary = {"page": selected["page"], "text": selected["series_result"]}
+                row["preparation_evidence"]["series_result"] = primary
