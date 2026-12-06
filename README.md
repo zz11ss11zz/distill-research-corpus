@@ -34,7 +34,9 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**Status: development preview (0.3.1).** The included battery, alloy and SOFC corpora are synthetic fixtures. Machine candidates are not verified scientific measurements. No research papers, private datasets, credentials, or deployment-specific master pointers are included.
+**Status: development preview.** See [VERSION](VERSION) for the package version. The included battery, alloy and SOFC corpora are synthetic fixtures. Machine candidates are not verified scientific measurements. No research papers, private datasets, credentials, or deployment-specific master pointers are included.
+
+Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
 ## Architecture
 
@@ -84,6 +86,14 @@ python scripts/run_incremental_distillation.py --root examples/sofc
 ```
 
 ## Use your own project
+
+For a folder of SOFC cathode papers, run the following command from the skill directory.
+
+```sh
+python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc
+```
+
+The default reader sends the original pages to the service configured for your signed-in Codex CLI. Set `DISTILL_PDF_READER` to a local reader executable for offline use. The command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
 
 1. Create a project-local `config/research-corpus.json` using an example as a starting point.
 2. Set disjoint, workspace-relative source folders in `canonical_roots`. You only need the categories your project uses.

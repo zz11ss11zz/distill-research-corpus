@@ -12,6 +12,8 @@ The default output root is `outputs/json/knowledge_distillation/`.
 | `source_inventory.json` | Every canonical path, type, size and SHA-256 |
 | `deduplication.json` | Duplicate paths mapped to one canonical source |
 | `documents.json` | Page text and document-level distilled indexes |
+| `experimental_results.json` | For experimental PDF runs, accepted observations, unresolved or excluded candidates, and per-paper property coverage |
+| `experimental_run_status.json` | Completion or failure of the experimental PDF stage |
 | `evidence_facts.json` | Page-located machine fact candidates |
 | `datasets.json` | Dataset, archive, code and model profiles |
 | `tabular_data_manifest.json` | CSV/XLSX conversion index and aggregate counts |
@@ -19,9 +21,12 @@ The default output root is `outputs/json/knowledge_distillation/`.
 | `ocr_pages.json` | OCR text keyed by source hash and page |
 | `master_collections.json` | Existing authoritative JSON collections referenced by hash |
 | `context_checks.json` | Per-fact required-field screening, matched text, unresolved review items and input fingerprints |
+| `measurement_evidence.json` | Reviewed value derivations, sample and condition bindings, and fact IDs awaiting measurement review. See [measurement evidence](measurement-evidence.md). |
 | `conclusion_bindings.json` | Opt-in downstream conclusion references, verification states, context checks and declared conflicts |
 
 ## Identity and deduplication
+
+Profiles with an `evidence_rules.property_catalog` also emit `property_candidates.json`. The SOFC example configures twelve property categories, material matching and property-specific context. Unresolved assignments remain review candidates.
 
 - Source identity is the uppercase SHA-256 of file bytes.
 - `source_id` is deterministic from SHA-256 and stable across path changes.
@@ -40,5 +45,7 @@ The default output root is `outputs/json/knowledge_distillation/`.
 Do not inflate the knowledge directory by duplicating large raw archives or existing master JSON payloads. Convert unique CSV/XLSX cells, profile archive members and compressed JSON shapes, and reference authoritative master JSON files by path plus hash.
 
 ## Cache invalidation
+
+For experimental PDF runs, check `status` in the result and run-status files before using the data. `records` includes in-scope observations with missing conditions marked in `missing_conditions`. Inspect `pending_scope` for unresolved assignments and `excluded_scope` for a documented reason for exclusion. In-profile results may still need scientific review. Linked electrode firing fields in `conditions` have a `preparation_evidence` object with `method` and `applies_to` page anchors. EIS protocol links are recorded separately in `protocol_evidence`.
 
 Profile changes refresh candidates from cached pages automatically using the profile fingerprint. Use a full rebuild when page extraction, OCR merging, dataset profiling or output schema requires re-reading sources. Path-only moves and newly added sources remain incremental; existing verified facts and decisions are preserved.

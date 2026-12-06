@@ -23,9 +23,11 @@ def main():
     protected = {input_path, *(output / name for name in (
         "manifest.json", "source_inventory.json", "deduplication.json", "documents.json", "evidence_facts.json",
         "datasets.json", "tabular_data_manifest.json", "master_collections.json", "context_checks.json",
-        "evidence_fact_dispositions.json", "ocr_pages.json", "knowledge_base.schema.json"))}
+        "evidence_fact_dispositions.json", "ocr_pages.json", "knowledge_base.schema.json", "measurement_evidence.json"))}
     profile = load_profile(root, args.config)
     protected.add(Path(profile["profile_path"]))
+    if "measurement_reviews" in profile["evidence_rules"]:
+        protected.add(local_path(root, profile["evidence_rules"]["measurement_reviews"]))
     protected.update(master_paths(profile, root, output))
     if profile["evidence_rules"].get("reference"):
         protected.add(local_path(root, profile["evidence_rules"]["reference"]))

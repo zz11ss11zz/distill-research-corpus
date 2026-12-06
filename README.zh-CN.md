@@ -34,7 +34,9 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**当前状态：开发预览版（0.3.1）。** 仓库中的电池、合金和 SOFC 示例均使用合成测试数据。机器提取候选不等于已核验的科学测量结果。本仓库不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**当前为开发预览版。** 当前包版本见 [VERSION](VERSION)。仓库中的电池、合金和 SOFC 示例均使用合成测试数据。机器提取候选不等于已核验的科学测量结果。本仓库不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+
+若同一篇论文在表格中给值、在方法页给气氛，可通过已有核验记录将两处定位绑到具体样品和性质。样品标识、同一测量的别名和去重方法见[测量证据格式](references/measurement-evidence.md)。使用 SOFC 示例的项目可通过[筛选入口](examples/sofc/references/screening.md)读取原文补核记录，分别统计定量测量和定性结果。
 
 ## 架构
 
@@ -155,3 +157,15 @@ GitHub Actions 会在 Windows 和 Ubuntu 上运行测试样本及仓库检查。
 [Standalone literature organizer](https://github.com/zz11ss11zz/organize-literature) · [Usage guide](skills/organize-literature/README.md)
 
 SI 与正文一起归入 paper/，增加 SI 文件名前缀、保留附件原格式，并在总账中关联正文。
+
+## 批量读取实验 PDF
+
+SOFC 示例可直接读取论文目录。默认阅读器通过已登录的 Codex CLI 处理每篇 PDF 的分页文本和渲染图，再逐项复查原文。离线项目可以通过 `DISTILL_PDF_READER` 指定本地阅读程序。
+
+~~~text
+python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
+~~~
+
+成功后在输入目录下的 `outputs/json/knowledge_distillation/experimental_results.json` 读取结果。每条含样品、性质、结果、测试条件和物理页定位，缺条件的记录保留为 `needs_review`。其他材料体系使用 `--config <项目配置.json>` 提供性质清单。
+
+比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。
