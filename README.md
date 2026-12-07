@@ -103,6 +103,10 @@ The default reader sends the original pages to the service configured for your s
 
 The experimental PDF reader also extracts preparation routes into `experimental_results.json` under `preparation_steps`. Each step identifies its specimen, stage, method, reported inputs and conditions, physical page and source passage. Steps cover material synthesis (including precursor ratios, milling and calcination), electrode fabrication (ink, deposition and firing), and cell assembly. The reported order is retained when available. Missing information or an unmatched source passage is flagged for review. Preparation steps are counted separately from property measurements.
 
+For long papers, the batch containing the page that describes an operation registers that step. Measurement contacts and microscopy specimen preparation appear in `test_preparation_steps`. When the authors give only the shape or dimensions of a test specimen, this group records the description with `record_kind=test_specimen_description`. Steps with unresolved purpose appear in `pending_preparation_steps`. The source quote is preserved and checked against the same physical page with allowance for PDF typography.
+
+For heat treatments linked to a measurement, `preparation_evidence` identifies the preparation and result pages. Electrode-layer firing uses `electrode_firing_*` fields. Firing an assembled cell uses `assembly_firing_*` fields. A link stays under review when the specimen or preparation stage is ambiguous.
+
 With `--preset sofc`, each paper is checked against every property below. Projects define the target quantities and comparison conditions in `evidence_rules.property_catalog.targets`. [SOFC profile](examples/sofc/config/research-corpus.json)
 
 | Property | What is extracted | Default comparison conditions |

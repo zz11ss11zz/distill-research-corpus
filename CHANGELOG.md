@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.10
+
+- Assign preparation steps to their source-page batch, distinguish test preparation from fabrication, and verify quotes with PDF typography normalization.
+- Preserve specimen descriptions and link reported heat treatments to the matching electrode or assembled cell.
+
 ## 0.6.9
 
 - Extract page-anchored material synthesis, electrode fabrication and cell assembly steps alongside experimental measurements.

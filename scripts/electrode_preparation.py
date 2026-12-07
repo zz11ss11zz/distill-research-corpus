@@ -22,6 +22,34 @@ SERIES_PREFIX = re.compile(r"(?<![\w.])((?:\d+(?:\.\d+)?\s*(?:,\s*(?:and\s+)?|\b
 COMPARISON = re.compile(r"\b(?:compared (?:to|with)|than (?:that|those|the)|versus|counterpart)\b", re.I)
 MICROSCOPY = re.compile(r"\bSEM\b|micrograph|cross[- ]section|microscop|morpholog", re.I)
 ASSEMBLY = re.compile(r"\b(?:membrane electrode assembl\w+|assembled (?:cell|device)s?|MEAs?)\b", re.I)
+SYMMETRIC_DEVICE = r"(?:symmetr(?:ic|ical)(?:ly assembled)?\s+cells?)"
+
+
+def fires_symmetric_device(text):
+    # The device must be the object of the heat treatment. A deposited
+    # electrode in a symmetric cell can have a separate firing schedule.
+    return bool(re.search(SYMMETRIC_DEVICE + r"\s+(?:(?:were|was|are|is|then|finally|subsequently)\s+)*" +
+                          FIRING.pattern + "|" + FIRING.pattern + r"\s+(?:of\s+)?(?:the\s+)?" +
+                          SYMMETRIC_DEVICE, text, re.I))
+
+
+def firing_time_and_gas(clause):
+    settings = {}
+    holds = list(HOLD.finditer(clause))
+    if len(holds) == 1:
+        unit = holds[0][2].lower()
+        settings["electrode_firing_duration_h"] = float(holds[0][1]) / (60 if unit.startswith("m") else 3600 if unit.startswith("s") else 1)
+    gases = set(GAS.findall(clause))
+    if len(gases) == 1:
+        settings["electrode_firing_atmosphere"] = gases.pop()
+    return settings
+
+
+def symmetric_stack(text):
+    label = r"[A-Z][\w.δ−–-]*"
+    match = re.search(r"(?<![\w./|])(" + label + r")\s*[/|]\s*(" + label + r")(?:\s*\((" +
+                      label + r")\))?\s*[/|]\s*\1(?![\w./|])", text)
+    return (match[1], {v for v in (match[2], match[3]) if v}) if match else None
 
 
 def figures(text):
@@ -207,6 +235,8 @@ def electrode_preparations(pages):
             # precursor, electrolyte pellet or test bar into a deposited electrode.
             deposition = re.search(r"spray\w*|print\w*|applied|deposit\w*|paint\w*|\bcoat\w*", sentence, re.I)
             before = sentence[:heat.start()]
+            if not deposition and re.search(r"\b(?:electrolyte|anode)\s+(?:substrate|support|pellet|disk|layer)\b", before, re.I) and not re.search(r"\b(?:electrode|cathode)s?\b", before, re.I):
+                continue
             if NON_LAYER.search(before) and not deposition and not re.search(r"(?:cathode|electrode) (?:film|layer|coating)\b", before, re.I):
                 continue
             if re.search(r"\b(?:anode|electrolyte)\b.{0,35}\b(?:sintered|densified|fired)\b", sentence, re.I) and not deposition:
@@ -218,23 +248,17 @@ def electrode_preparations(pages):
             labels = material_labels(sentence)
             if not labels:
                 labels = material_labels(" ".join(preceding))
-            settings = {}
             # Time and gas must belong to this firing clause, not an earlier
             # drying step or the atmosphere used to measure performance.
             clause = re.split(r";|\b(?:then|subsequently)\b|,\s*(?:and|while)\s+(?=[A-Za-z])", sentence[heat.start():], maxsplit=1, flags=re.I)[0]
             if not TEMP.search(clause):
                 continue
-            holds = list(HOLD.finditer(clause))
-            if len(holds) == 1:
-                unit = holds[0][2].lower()
-                settings["electrode_firing_duration_h"] = float(holds[0][1]) / (60 if unit.startswith("m") else 3600 if unit.startswith("s") else 1)
-            gases = set(GAS.findall(clause))
-            if len(gases) == 1:
-                settings["electrode_firing_atmosphere"] = gases.pop()
+            settings = firing_time_and_gas(clause)
             nearby_kind = next((cell_kind(s) for s in reversed(sentences[max(0,index-6):index+1]) if cell_kind(s)), None)
             group, result_text = series_anchor(source_sentences,index)
             components = material_components(context)
-            assembly = bool(ASSEMBLY.search(sentence))
+            symmetric_assembly = fires_symmetric_device(sentence)
+            assembly = bool(ASSEMBLY.search(sentence)) or symmetric_assembly
             assembly_scopes = assembly_results(sentence,indexed) if assembly else []
             for temperature in temperatures:
                 output.append({
@@ -246,9 +270,137 @@ def electrode_preparations(pages):
                     "caption": caption, "microscopy_evidence": pictured if caption else [
                         a for a in microscopy if any(re.search(r"\b"+re.escape(label)+r"\b",a["text"]) for label in labels)],
                     "assembly_results": assembly_scopes,
+                    "symmetric_assembly": symmetric_assembly,
+                    "device_context": " ".join(sentences[max(0,index-5):index+3]) if symmetric_assembly else "",
                     "settings": {"electrode_firing_temperature_C": temperature, **settings},
                 })
     return output
+
+
+def reported_electrode_protocols(steps, pages):
+    """Join a specimen-labelled fabrication step to a firing clause on its physical page."""
+    from preparation_scope import source_quote_matches
+    candidates = electrode_preparations(pages) if steps else []
+    protocols = []
+    for step in steps:
+        if step.get("purpose") != "material_preparation":
+            continue
+        quote = step.get("quote") or ""
+        if step.get("stage") == "cell_assembly" and fires_symmetric_device(quote) and "source_quote" not in step.get("missing_fields", []):
+            protocols.append((step, []))
+            continue
+        if step.get("stage") != "electrode_fabrication":
+            continue
+        if not FIRING.search(normal(quote)) or not TEMP.search(normal(quote)):
+            continue
+        matches = [c for c in candidates if c["page"] == step["page"] and
+                   c["step_role"] == "electrode_layer_firing" and not c["caption"] and
+                   source_quote_matches(quote, c["text"])]
+        protocols.append((step, matches))
+    return protocols
+
+
+def method_names_specimen(label, method, page):
+    """An independently named electrode or its variable-composition family must occur locally."""
+    text = normal(" ".join(page.split()))
+    clause = normal(method)
+    start = text.find(clause)
+    if start < 0 or text.find(clause, start + 1) >= 0:
+        return False
+    preceding = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text[:start].rstrip())
+    context = " ".join(preceding[-4:] + [clause])
+    if re.search(r"(?<![\w.])" + re.escape(label) + r"(?![\w.])", context):
+        return True
+    # Match each chemical element in order, allowing a printed composition
+    # variable where the specific specimen has a stoichiometric coefficient.
+    # A different fixed coefficient or a different chemical element cannot match.
+    atom = r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?"
+    suffix = re.search(r"[+-]δ$", label)
+    formula = label[:suffix.start()] if suffix else label
+    if not re.fullmatch("(?:" + atom + "){2,}", formula):
+        return False
+    variable = r"(?:\d+(?:\.\d+)?\s*[+-]\s*)?[xyz]"
+    atoms = [element + r"\s*(?:" + re.escape(amount) + "|(" + variable + r"))\s*"
+             for element, amount in re.findall(atom, formula)]
+    pattern = r"(?<![\w.])" + "".join(atoms) + (re.escape(suffix[0]) if suffix else "") + r"(?![\w.])"
+    return any(any(m.groups()) for m in re.finditer(pattern, context))
+
+
+def bind_reported_electrode_step(row, protocols, pages):
+    """Resolve a missing link for a single identified electrode in its reported cell."""
+    # Earlier reading caches may contain an already linked, page-anchored
+    # complete-cell firing under the electrode namespace. Correct only fields
+    # attached to that operation and keep separately sourced layer treatments.
+    previous = row.get("preparation_evidence") or {}
+    method = previous.get("method") or {}
+    if previous.get("step_role") == "electrode_layer_firing" and fires_symmetric_device(method.get("text", "")):
+        from preparation_scope import source_quote_matches
+        conditions = dict(row["conditions"])
+        matches = [s for s, _ in protocols if s["stage"] == "cell_assembly" and s["page"] == method.get("page")
+                   and source_quote_matches(s["quote"], method["text"])]
+        if len(matches) == 1 and cell_kind(str(conditions.get("cell", conditions.get("cell_configuration", "")))) == "symmetric_cell":
+            clause = normal(matches[0]["quote"])
+            temperatures = TEMP.findall(clause)
+            if len(temperatures) != 1:
+                return row
+            settings = {"electrode_firing_temperature_C": float(temperatures[0]), **firing_time_and_gas(clause)}
+            for key, value in settings.items():
+                if conditions.get(key) == value:
+                    conditions.pop(key)
+                conditions[key.replace("electrode_firing", "assembly_firing")] = value
+            conditions["preparation_step_role"] = "assembly_firing"
+            return dict(row, conditions=conditions, preparation_evidence={**previous, "step_role": "assembly_firing"})
+    if ("electrode_preparation_binding" not in row.get("missing_conditions", []) or
+            row.get("preparation_evidence") or row.get("measurement_subject_role") not in APPLICABLE or
+            row.get("evidence_type") not in {"direct_measurement", "derived_from_measured_data"}):
+        return row
+    # Multiple specimens or sample modifiers need their own explicit assignment.
+    subject = re.fullmatch(r"(" + ALIAS + r")(?:\s+(?:cathode|electrode))?", normal(row["sample"]).strip())
+    if not subject:
+        return row
+    label = subject[1]
+    named = re.compile(r"(?<![\w.])" + re.escape(label) + r"(?![\w.])")
+    config = row["conditions"].get("cell", row["conditions"].get("cell_configuration"))
+    kind = cell_kind(str(config or ""))
+    if not kind or (row["measurement_subject_role"] in {"symmetric_cell","full_cell"} and row["measurement_subject_role"] != kind):
+        return row
+    result_source = next((p["text"] for p in pages if p["page"] == row["page"]), "")
+    anchor = row.get("measurement_evidence")
+    if not named.search(normal(result_source)) or not isinstance(anchor, dict) or anchor.get("page") != row["page"]:
+        return row
+    eligible = [(s, cs) for s, cs in protocols if s["stage"] == "electrode_fabrication" and named.search(normal(s.get("sample") or ""))]
+    if len(eligible) != 1:
+        return row
+    step, candidates = eligible[0]
+    if (len(candidates) != 1 or candidates[0]["cell_kind"] != kind or
+            cell_kind(step["sample"]) != kind or
+            re.search(r"\b(?:control|reference|variant|batch|comparator)\b", step["sample"], re.I) or
+            not any(isinstance(e, dict) and e.get("page") == step["page"] for e in row["evidence"])):
+        return row
+    c = candidates[0]
+    if c["sample_labels"] and not any(method_names_specimen(label, name, name) for name in c["sample_labels"]):
+        return row
+    method_page = next((p["text"] for p in pages if p["page"] == c["page"]), "")
+    if not method_names_specimen(label, c["text"], method_page):
+        return row
+    settings = dict(c["settings"])
+    declared_gas = step.get("conditions", {}).get("atmosphere")
+    if isinstance(declared_gas, str) and re.fullmatch(r"(?:static|dry|ambient|flowing)\s+" +
+            re.escape(settings.get("electrode_firing_atmosphere", "undefined")), declared_gas, re.I) and re.search(
+            r"\b" + re.escape(declared_gas) + r"\b", c["text"], re.I):
+        settings["electrode_firing_atmosphere"] = declared_gas
+    if any(key in row["conditions"] and row["conditions"][key] != value for key, value in settings.items()):
+        return row
+    method = {"page": c["page"], "text": c["text"]}
+    missing = [m for m in row["missing_conditions"] if m != "electrode_preparation_binding"]
+    for key in ("electrode_firing_duration_h", "electrode_firing_atmosphere"):
+        if key not in settings and key not in missing:
+            missing.append(key)
+    return dict(row, conditions={**row["conditions"], **settings, "preparation_step_role": c["step_role"]},
+                missing_conditions=missing, evidence=row["evidence"] + ([method] if method not in row["evidence"] else []),
+                preparation_evidence={"candidate_id": c["candidate_id"], "step_role": c["step_role"],
+                                      "sample_labels": [label], "reported_operation": c["reported_operation"],
+                                      "method": method, "applies_to": anchor})
 
 
 def apply_preparations(result, preparations, page_count):
@@ -286,7 +438,15 @@ def apply_preparations(result, preparations, page_count):
         for candidate in preparations:
             if kind and candidate["cell_kind"] and candidate["cell_kind"] != kind:
                 continue
-            if candidate["step_role"] == "assembly_firing":
+            if candidate.get("symmetric_assembly"):
+                stack = symmetric_stack(str(configuration))
+                context = candidate["device_context"]
+                if kind != "symmetric_cell" or not stack or not any(
+                        re.search(r"(?<![\w.])"+re.escape(phase)+r"(?![\w.])",context) for phase in stack[1]):
+                    continue
+                if stack[0] not in candidate["sample_labels"]:
+                    continue
+            elif candidate["step_role"] == "assembly_firing":
                 if role != "full_cell" or not isinstance(configuration,str):
                     continue
                 scopes = [a for a in candidate["assembly_results"] if a["page"] == result_page

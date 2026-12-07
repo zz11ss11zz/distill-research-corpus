@@ -28,6 +28,7 @@ def write_sample_pdf(path):
         "Synthetic experiment on LaFeO3 cathode material.",
         "LaFeO3 powder was prepared by solid-state reaction.",
         "The LaFeO3 electrode was screen printed.",
+        "The specimen was sectioned for microscopy.",
         "Table 1. Electrical conductivity: 28 S/cm at 640 C.",
         "The pellet was prepared and characterized using four-point contacts.",
         "The manuscript describes the geometry of the specimen and the probe arrangement.",
@@ -51,7 +52,8 @@ def offline_read(pdf, targets, workdir, *, scope=None):
              "quote": next(line for line in text.splitlines() if method in line),
              "inputs": [], "conditions": {}, "missing_fields": ["firing_temperature"]}
             for sample, stage, method in [("LaFeO3 powder", "material_synthesis", "solid-state reaction"),
-                                          ("LaFeO3 electrode", "electrode_fabrication", "screen printed")]],
+                                          ("LaFeO3 electrode", "electrode_fabrication", "screen printed"),
+                                          ("LaFeO3 section", "test_preparation", "sectioned for microscopy")]],
         "records": [{"source_sha256": sha, "sample": "LaFeO3", "property": prop,
                      "value": float(match[1]), "unit": "S/cm", "result_kind": "scalar", "page": 1,
                      "conditions": {"temperature_C": float(match[2])},
@@ -101,6 +103,7 @@ class PublicEntryTests(unittest.TestCase):
                 self.assertEqual(payload["summary"]["coverage_pairs"], 12)
                 steps = payload["preparation_steps"]
                 self.assertEqual([s["sample"] for s in steps], ["LaFeO3 powder", "LaFeO3 electrode"])
+                self.assertEqual([s["sample"] for s in payload["test_preparation_steps"]], ["LaFeO3 section"])
                 self.assertTrue(all(s["status"] == "needs_review" and s["source_sha256"] for s in steps))
                 self.assertEqual(len(payload["records"]), 1)
                 row = payload["records"][0]

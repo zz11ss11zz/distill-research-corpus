@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from pypdf import PdfWriter
 
-from pdf_semantic_reader import _checked, apply_method_links, method_candidates, read_paper
+from pdf_semantic_reader import _checked, apply_method_links, method_candidates, read_paper, select_batch_pages
 
 
 TARGETS = {"conductivity": {"conditions": ["temperature", "atmosphere"]}}
@@ -25,6 +25,34 @@ def resolved():
 
 
 class OriginalPdfReaderTests(unittest.TestCase):
+    def test_later_batch_can_refer_to_previous_method_without_republishing_it(self):
+        writer = PdfWriter()
+        for _ in range(2):
+            writer.add_blank_page(100, 100)
+        writer.write(str(self.source))
+        step = {"page": 1, "method": "mill"}
+        def reviewed(*args):
+            batch = resolved()
+            batch["preparation_steps"] = [step]
+            return batch
+        with patch.dict(os.environ, {"DISTILL_PDF_READER": ""}), patch("pdf_semantic_reader.IMAGE_BATCH", 1), \
+                patch("pdf_semantic_reader._codex_batch", side_effect=reviewed):
+            reading = read_paper(self.source, TARGETS, self.root)
+        self.assertEqual(reading["preparation_steps"], [step])
+        self.assertEqual(len(reading["records"]), 1)
+        self.assertEqual(reading["coverage"][0]["status"], "reported")
+
+    def test_primary_page_owns_steps_and_results(self):
+        batch = resolved()
+        batch["preparation_steps"] = [{"page": 1}, {"page": 14}]
+        select_batch_pages(batch, 13, 18, 18)
+        self.assertEqual(batch["preparation_steps"], [{"page": 14}])
+        self.assertFalse(batch["records"])
+        self.assertEqual(batch["coverage"][0]["status"], "unresolved")
+        batch["preparation_steps"] = [{"page": 19}]
+        with self.assertRaises(ValueError):
+            select_batch_pages(batch, 13, 18, 18)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)

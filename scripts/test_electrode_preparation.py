@@ -1,6 +1,7 @@
 import unittest
 
-from electrode_preparation import electrode_preparations, apply_preparations
+from electrode_preparation import (electrode_preparations, apply_preparations,
+                                   reported_electrode_protocols, bind_reported_electrode_step)
 
 
 class ElectrodePreparationTests(unittest.TestCase):
@@ -49,6 +50,43 @@ class ElectrodePreparationTests(unittest.TestCase):
         self.assertIn("electrode_preparation_binding",ambiguous["missing_conditions"])
         self.assertNotIn("electrode_firing_temperature_C",ambiguous["conditions"])
         self.assertEqual(clear["conditions"]["electrode_firing_duration_h"],2)
+
+    def test_sample_labelled_shared_step_requires_unique_device_and_source_evidence(self):
+        quote = "fired at 925 °C for 90 min in dry oxygen"
+        method = ("Symmetric cells were prepared with BixMnO3 electrodes. The electrolyte substrate was compacted and "
+                  "sintered at 1400 °C for 8 h. Both cathodes were printed and " + quote + ".")
+        pages = [{"page": 2, "text": method}, {"page": 6, "text": "Results for Bi0.1MnO3 and Bi0.12MnO3 cathodes."}]
+        step = dict(stage="electrode_fabrication", purpose="material_preparation", page=2, quote=quote,
+                    sample="Bi0.1MnO3 and Bi0.12MnO3 symmetric electrodes", conditions={"atmosphere": "dry oxygen"})
+        def record(label="Bi0.1MnO3", cell="symmetric cell"):
+            row = self.row(label+" cathode", kind="cathode", cell=cell)
+            row.update(measurement_evidence=row["evidence"][0], evidence_type="direct_measurement",
+                       missing_conditions=["electrode_preparation_binding", "normalization"])
+            row["evidence"].append({"page": 2, "text": "Cell preparation."})
+            return row
+        steps = reported_electrode_protocols([step], pages)
+        original = record()
+        linked = bind_reported_electrode_step(original, steps, pages)
+        self.assertEqual(linked["conditions"]["electrode_firing_temperature_C"], 925)
+        self.assertEqual(linked["conditions"]["electrode_firing_duration_h"], 1.5)
+        self.assertEqual(linked["conditions"]["electrode_firing_atmosphere"], "dry oxygen")
+        self.assertEqual(linked["missing_conditions"], ["normalization"])
+        self.assertNotIn("electrode_firing_duration_h", original["conditions"])
+        self.assertEqual(linked["preparation_evidence"]["method"]["page"], 2)
+        self.assertEqual(linked["preparation_evidence"]["applies_to"]["page"], 6)
+        for row, candidates in [
+            (record("Bi0.15MnO3"), steps), (record(cell="full cell"), steps),
+            (original, steps+steps),
+            (original, reported_electrode_protocols([dict(step, stage="material_synthesis")], pages)),
+            (original, reported_electrode_protocols([dict(step, quote=quote.replace("925","1400"))], pages)),
+            (original, reported_electrode_protocols([dict(step, sample="Bi0.1MnO3 symmetric reference electrode")], pages)),
+        ]:
+            self.assertIs(row, bind_reported_electrode_step(row, candidates, pages))
+        self.assertNotIn(1400, [c["settings"]["electrode_firing_temperature_C"] for c in electrode_preparations(pages)])
+        for wrong_method in (method.replace("BixMnO3", "Bi0.2MnO3"), method.replace("BixMnO3", "LaxMnO3")):
+            wrong_pages = [dict(pages[0], text=wrong_method), pages[1]]
+            protocols = reported_electrode_protocols([step], wrong_pages)
+            self.assertIs(original, bind_reported_electrode_step(original, protocols, wrong_pages))
 
     def test_font_ligatures_and_temperature_symbol_preserve_source_anchor(self):
         text = "In the full cell, AB1 cathode layers were ﬁred at 870 ℃ for 3 h."
@@ -122,3 +160,34 @@ class ElectrodePreparationTests(unittest.TestCase):
         self.assertNotIn("electrode_firing_temperature_C",target["conditions"])
         self.assertNotIn("preparation_evidence",wrong)
         self.assertNotIn("preparation_evidence",different)
+
+    def test_symmetric_device_and_layers_keep_their_own_heat_treatments(self):
+        quote = "the symmetrical cells were fired at 900 °C for 5 h in air"
+        method = ("On the QZ substrate a thin film was coated and fired at 630 °C for 1 h. "
+                  "The MB1 ink was printed on both sides and finally " + quote + ".")
+        pages = [{"page":2,"text":method}]
+        prep = electrode_preparations(pages)
+        device = next(c for c in prep if c["step_role"] == "assembly_firing")
+        self.assertEqual([(c["settings"]["electrode_firing_temperature_C"],c["step_role"]) for c in prep],
+                         [(630,"electrode_layer_firing"),(900,"assembly_firing")])
+        treatments = [{"step_role":"thin layer","temperature_C":630,"duration_h":1}]
+        correct = self.row(sample="MB1 cathode",kind="cathode",cell="MB1/QZ/MB1 symmetric cell",
+                           electrode_preparation=treatments,link=device["candidate_id"])
+        wrong = self.row(sample="MB1 cathode",kind="cathode",cell="MB1/YZ/MB1 symmetric cell",
+                         link=device["candidate_id"])
+        apply_preparations({"records":[correct,wrong]},prep,6)
+        self.assertEqual(correct["conditions"]["assembly_firing_duration_h"],5)
+        self.assertEqual(correct["conditions"]["electrode_preparation"],treatments)
+        self.assertNotIn("electrode_firing_temperature_C",correct["conditions"])
+        self.assertNotIn("assembly_firing_temperature_C",wrong["conditions"])
+        # The same correction applies to an earlier reading with a stale role.
+        old = dict(correct,preparation_evidence=dict(correct["preparation_evidence"],step_role="electrode_layer_firing"),
+                   conditions={"cell":"MB1/QZ/MB1 symmetric cell","electrode_firing_temperature_C":900,
+                               "electrode_firing_duration_h":1,"electrode_preparation":treatments})
+        step = dict(stage="cell_assembly",purpose="material_preparation",page=2,quote=quote,sample="MB1/QZ/MB1")
+        fixed = bind_reported_electrode_step(old,reported_electrode_protocols([step],pages),pages)
+        self.assertEqual(fixed["conditions"]["assembly_firing_duration_h"],5)
+        self.assertEqual(fixed["conditions"]["electrode_firing_duration_h"],1)
+        self.assertNotIn("electrode_firing_temperature_C",fixed["conditions"])
+        self.assertEqual(fixed["preparation_evidence"]["step_role"],"assembly_firing")
+        self.assertIn("electrode_firing_temperature_C",old["conditions"])

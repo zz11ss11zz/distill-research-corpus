@@ -11,7 +11,9 @@ import re
 from tempfile import TemporaryDirectory
 
 from evidence_audit import digest, write_atomic
+from electrode_preparation import bind_reported_electrode_step, reported_electrode_protocols
 from power_atmosphere import check_power_atmosphere
+from preparation_scope import GROUPS as PREPARATION_GROUPS, classify_steps
 from quantity_contract import anchored, quantity_decision, validate_contract
 from validate_source_reading import validate
 
@@ -136,13 +138,15 @@ def scope_group(row, scope, pages):
     return "records", []
 
 
-def classify(reading, doc, targets, scope):
+def classify(reading, doc, targets, scope, *, pdf_path=None):
     validate(reading, [doc], targets, candidate_stage=True)
+    preparation_groups = classify_steps(reading.get("preparation_steps", []), doc, known, pdf_path=pdf_path)
+    protocols = reported_electrode_protocols(preparation_groups["preparation_steps"], doc["pages"])
     merged = {}
     coverage = {c["property"]: c["status"] for c in reading["coverage"]}
     pages = {page["page"] for page in doc["pages"]}
     for source_row in reading["records"]:
-        row = dict(source_row)
+        row = bind_reported_electrode_step(dict(source_row), protocols, doc["pages"])
         prop = row["property"]
         if targets[prop].get("atmosphere_protocol") == "cell_power":
             check_power_atmosphere(row, doc["pages"])
@@ -211,29 +215,7 @@ def classify(reading, doc, targets, scope):
         else:
             merged[key] = (group, row)
     result = {group: [] for group in RESULT_GROUPS}
-    step_index = {}
-    page_text = {p["page"]: p.get("text", "") for p in doc["pages"]}
-    for step in reading.get("preparation_steps", []):
-        if not isinstance(step, dict) or type(step.get("page")) is not int or step["page"] not in pages:
-            raise ValueError("Invalid preparation source page")
-        gaps = step.get("missing_fields", [])
-        if not isinstance(gaps, list) or not all(isinstance(g, str) for g in gaps):
-            raise ValueError("Invalid preparation missing_fields")
-        gaps = list(gaps)
-        for field in ("sample", "method", "quote"):
-            if not isinstance(step.get(field), str) or not known(step[field]):
-                gaps.append(field)
-        if step.get("stage") not in {"material_synthesis", "electrode_fabrication", "cell_assembly"}:
-            gaps.append("stage")
-        if not isinstance(step.get("inputs"), list) or not isinstance(step.get("conditions"), dict):
-            raise ValueError("Preparation requires inputs and conditions")
-        quote = " ".join(str(step.get("quote") or "").split())
-        if not quote or quote not in " ".join((page_text[step["page"]] or "").split()):
-            gaps.append("source_quote")
-        row = dict(step, source_sha256=doc["sha256"], source_id=doc["source_id"], source_path=doc["path"],
-                   missing_fields=sorted(set(gaps)), status="needs_review" if gaps else "machine_extracted")
-        step_index[digest(row)] = row
-    result["preparation_steps"] = list(step_index.values())
+    result.update(preparation_groups)
     counts = {group: Counter() for group in RESULT_GROUPS}
     for group, row in merged.values():
         result[group].append(row)
@@ -268,12 +250,12 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader):
             saved = json.loads(path.read_text(encoding="utf-8"))
             reading = saved["reading"]
             if saved["key"] == key and digest(reading) == saved["reading_sha256"]:
-                return classify(reading, doc, targets, scope), True
+                return classify(reading, doc, targets, scope, pdf_path=pdf), True
         except (KeyError, TypeError, ValueError):
             pass  # Re-read an invalid or incomplete cache entry.
     with TemporaryDirectory(prefix="pdf-reading-", dir=cache) as tmp:
         reading = reader.read_paper(pdf, targets, Path(tmp), scope=scope)
-    result = classify(reading, doc, targets, scope)
+    result = classify(reading, doc, targets, scope, pdf_path=pdf)
     if file_hash(pdf) != doc["sha256"].lower():
         raise ValueError(f"Original PDF changed during reading: {doc['path']}")
     write_atomic(path, {"key": key, "reading_sha256": digest(reading), "reading": reading})
@@ -287,7 +269,7 @@ def run_batch(root, output, manifest, force=False):
     output.mkdir(parents=True, exist_ok=True)
     artifact = output / "experimental_results.json"
     state = {"schema_version": 1, "status": "running", "records": [], "coverage": [],
-             "pending_scope": [], "excluded_scope": []}
+             "pending_scope": [], "excluded_scope": [], **{k: [] for k in PREPARATION_GROUPS}}
     with exclusive_batch(output):
         write_atomic(artifact, state)
         active = None
@@ -305,18 +287,19 @@ def run_batch(root, output, manifest, force=False):
             scripts = Path(__file__).resolve().parent
             versions = [file_hash(scripts / name) for name in (
                 "pdf_semantic_reader.py", "experimental_batch.py", "quantity_contract.py", "power_atmosphere.py",
-                "electrode_preparation.py", "validate_source_reading.py", "../VERSION")]
+                "electrode_preparation.py", "preparation_scope.py", "validate_source_reading.py", "../VERSION")]
             recipe = digest([scope["profile_sha256"], targets, selection, versions, reader.reader_fingerprint()])
             cache = output / ".pdf_reading_cache"
             cache.mkdir(exist_ok=True)
             groups = {group: [] for group in RESULT_GROUPS}
-            steps = []
+            prep = {k: [] for k in PREPARATION_GROUPS}
             coverage = []
             reused = 0
             for doc in papers:
                 active = doc["path"]
                 result, hit = read_document(doc, root, cache, recipe, targets, selection, force, reader)
-                steps.extend(result["preparation_steps"])
+                for key in PREPARATION_GROUPS:
+                    prep[key].extend(result[key])
                 for group in RESULT_GROUPS:
                     groups[group].extend(result[group])
                 coverage.extend(dict(item, source_sha256=doc["sha256"], source_path=active)
@@ -326,10 +309,11 @@ def run_batch(root, output, manifest, force=False):
             summary = validate({"records": rows, "coverage": coverage}, papers, targets)
             summary.update(record_count=len(rows), sources_reused=reused, sources_read=len(papers)-reused,
                            pending_scope_count=len(groups["pending_scope"]), excluded_scope_count=len(groups["excluded_scope"]),
+                           preparation_counts={k: len(v) for k, v in prep.items()},
                            by_comparison_status=Counter(row["comparison_status"] for row in rows))
             payload = {**state, "status": "complete", "profile_sha256": scope["profile_sha256"],
                        "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage,
-                       "preparation_steps": steps}
+                       **prep}
             write_atomic(artifact, payload)
             return payload
         except Exception as exc:

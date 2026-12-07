@@ -176,6 +176,10 @@ python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset so
 
 实验 PDF 入口同时提取工艺，在 `experimental_results.json` 的 `preparation_steps` 中逐步记录样品、工艺阶段、方法、原料、条件、物理页码和原文片段。覆盖材料合成（前驱体配比、球磨、煅烧等）、电极制备（制浆、涂覆、烧结等）和电池装配。原文给出顺序时保留顺序，信息不全或原文片段未能匹配时标记待核。工艺步骤单列，不计入性质测量数。
 
+长论文按物理页分批读取，每个步骤由记载该操作的页面登记。测试接线、显微观察前的切片等操作单列在 `test_preparation_steps`。如果原文只给出测试样条的形状或尺寸，该组用 `record_kind=test_specimen_description` 保存试样描述。用途无法确定的步骤保存在 `pending_preparation_steps`。核对引文时允许 PDF 连字、排版空白等差异，仍需匹配同一物理页。
+
+对于测试结果引用的热处理条件，可通过 `preparation_evidence` 回查制备页和结果页。电极层烧结使用 `electrode_firing_*` 字段，整电池装配后的烧结使用 `assembly_firing_*` 字段。同一论文有多种配方或多次烧结时，样品或工序归属不清的关联保留待核。
+
 使用 `--preset sofc` 时，每篇论文都会按下表逐项核查。项目可在 `evidence_rules.property_catalog.targets` 中指定性质和比较条件。[查看 SOFC 配置](examples/sofc/config/research-corpus.json)
 
 | 性质 | 提取口径 | 默认比较条件 |
