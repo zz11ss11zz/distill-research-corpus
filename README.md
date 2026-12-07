@@ -181,7 +181,7 @@ The GitHub Actions workflow runs the fixture suite and repository checks on Wind
 
 ## License
 
-No open-source license has been selected yet. Public visibility alone does not grant an open-source license. Contributions should not import third-party code without recording its license and provenance.
+This project is licensed under the [MIT License](LICENSE). Record the license and provenance of any third-party code you contribute.
 
 ## Optional literature organization subskill
 

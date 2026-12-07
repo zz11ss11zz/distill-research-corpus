@@ -104,4 +104,4 @@ python -B -m unittest discover -s scripts -p "test_*.py" -v
 
 Offline synthetic fixtures cover preview, naming, conflict protection, duplicate registration, default layout and incremental Excel retention. Tests do not establish extraction accuracy on arbitrary real documents or online metadata quality.
 
-These helpers were consolidated from the repository owner's local custom skills. No research documents or personal project data are bundled. No open-source license has been selected; public visibility alone is not a license grant.
+These helpers were consolidated from the repository owner's local custom skills. No research documents or personal project data are bundled. This bundled edition is licensed under the [MIT License](LICENSE).
