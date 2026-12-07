@@ -99,6 +99,27 @@ python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --pre
 
 The default reader sends the original pages to the service configured for your signed-in Codex CLI. Set `DISTILL_PDF_READER` to a local reader executable for offline use. The command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
 
+### The 12 properties in the SOFC cathode preset
+
+With `--preset sofc`, each paper is checked against every property below. Projects define the target quantities and comparison conditions in `evidence_rules.property_catalog.targets`. [SOFC profile](examples/sofc/config/research-corpus.json)
+
+| Property | What is extracted | Default comparison conditions |
+|---|---|---|
+| Area-specific and polarization resistance (ASR, Rp) | Distinguish whole-cell, single-electrode and fitted arc resistances. For a ratio or fractional change, identify both source resistances. | Temperature, atmosphere, cell configuration, normalization |
+| Electrical conductivity | Conductivity and its ratios, retaining the reported basis, such as total or electronic conductivity. | Temperature, atmosphere |
+| Peak power density | Full-cell peak power density and its ratios. The gas assignment must apply to the power test. | Temperature, power-test atmosphere, cell configuration |
+| Oxygen surface exchange coefficient | Surface exchange coefficients and their ratios, with the reported coefficient definition. | Temperature, atmosphere |
+| Oxygen diffusion coefficient | Diffusion coefficients and their ratios, preserving distinctions such as chemical and tracer diffusion. | Temperature, atmosphere |
+| Thermal expansion coefficient (TEC) | Record the coefficient over its stated interval, including the averaging interval for a mean value. | Temperature interval |
+| Oxide-ion conductivity | Values and ratios explicitly attributed to oxide-ion transport. Total conductivity alone belongs under electrical conductivity. | Temperature, atmosphere |
+| Porosity and pore morphology | Pore fractions, ranges and qualitative microscopy observations. Retain the sampled region for a two-dimensional area fraction. | Specimen layer, measurement or observation method |
+| Chromium tolerance | Response to chromium exposure, fractional performance change, degradation rate or time to a specified endpoint. | Temperature, duration, atmosphere, chromium source |
+| SO₂ tolerance | Response to sulfur dioxide exposure, fractional performance change, degradation rate or time to a specified endpoint. | Temperature, duration, atmosphere, SO₂ exposure conditions |
+| Thermal stability | Phase, microstructural or performance changes after heating, holding, cycling or sustained operation, including transition temperature, degradation rate, time or cycles to an endpoint. | Temperature, duration, atmosphere, load |
+| High-temperature compatibility with YSZ | Reaction or new-phase observations, reaction-layer thickness, reaction-phase fraction or onset temperature in contact with yttria-stabilized zirconia. | Temperature, duration, contacting materials and configuration |
+
+Each experimental record retains the material or specimen, test conditions, physical PDF page and supporting evidence. For example, if a paper reports a symmetric-cell Rp and test temperature but leaves division by two unspecified, the result stays in `records` with `comparison_status=needs_review` and the normalization listed as missing.
+
 ### Configure a project profile
 
 1. Create a project-local `config/research-corpus.json` using an example as a starting point.
