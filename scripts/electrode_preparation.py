@@ -2,6 +2,7 @@
 import json
 import re
 import unicodedata
+from decimal import Decimal
 
 
 FIRING = re.compile(r"\b(?:fir(?:ed|ing)|co[- ]?fir(?:ed|ing)|sinter(?:ed|ing)|anneal(?:ed|ing)|calcin(?:ed|ation)|baked|heat[- ]treated)\b", re.I)
@@ -300,8 +301,8 @@ def reported_electrode_protocols(steps, pages):
     return protocols
 
 
-def method_names_specimen(label, method, page):
-    """An independently named electrode or its variable-composition family must occur locally."""
+def method_names_specimen(label, method, page, assignment=None):
+    """Return the locally printed specimen name or a matching variable-composition formula."""
     text = normal(" ".join(page.split()))
     clause = normal(method)
     start = text.find(clause)
@@ -309,8 +310,8 @@ def method_names_specimen(label, method, page):
         return False
     preceding = re.split(r"(?<=[.!?])\s+(?=[A-Z0-9])", text[:start].rstrip())
     context = " ".join(preceding[-4:] + [clause])
-    if re.search(r"(?<![\w.])" + re.escape(label) + r"(?![\w.])", context):
-        return True
+    if not assignment and re.search(r"(?<![\w.])" + re.escape(label) + r"(?!\w|\.\d)", context):
+        return label
     # Match each chemical element in order, allowing a printed composition
     # variable where the specific specimen has a stoichiometric coefficient.
     # A different fixed coefficient or a different chemical element cannot match.
@@ -320,10 +321,30 @@ def method_names_specimen(label, method, page):
     if not re.fullmatch("(?:" + atom + "){2,}", formula):
         return False
     variable = r"(?:\d+(?:\.\d+)?\s*[+-]\s*)?[xyz]"
-    atoms = [element + r"\s*(?:" + re.escape(amount) + "|(" + variable + r"))\s*"
-             for element, amount in re.findall(atom, formula)]
-    pattern = r"(?<![\w.])" + "".join(atoms) + (re.escape(suffix[0]) if suffix else "") + r"(?![\w.])"
-    return any(any(m.groups()) for m in re.finditer(pattern, context))
+    components = re.findall(atom, formula)
+    atoms = [element + r"\s*(?:" + re.escape(amount) + "|(" + variable + r"))\s*" for element, amount in components]
+    pattern = r"(?<![\w.])" + "".join(atoms) + (re.escape(suffix[0]) if suffix else "") + r"(?!\w|\.\d)"
+    for match in re.finditer(pattern, context):
+        expressions = [(expr.replace(" ", ""), Decimal(amount or "1"))
+                       for (_, amount), expr in zip(components, match.groups()) if expr]
+        if not expressions:
+            continue
+        if assignment:
+            name, value = assignment
+            for expr, coefficient in expressions:
+                if expr[-1] != name:
+                    break
+                weight = Decimal(value)
+                if len(expr) > 1:
+                    constant = Decimal(expr[:-2])
+                    weight = constant - weight if expr[-2] == "-" else constant + weight
+                if weight != coefficient:
+                    break
+            else:
+                return match[0].strip()
+        else:
+            return match[0].strip()
+    return None
 
 
 def bind_reported_electrode_step(row, protocols, pages):
@@ -355,13 +376,20 @@ def bind_reported_electrode_step(row, protocols, pages):
             row.get("evidence_type") not in {"direct_measurement", "derived_from_measured_data"}):
         return row
     # Multiple specimens or sample modifiers need their own explicit assignment.
-    subject = re.fullmatch(r"(" + ALIAS + r")(?:\s+(?:cathode|electrode))?", normal(row["sample"]).strip())
+    qualifier = r"(?:\s*\(\s*([xyz])\s*=\s*(\d+(?:\.\d+)?|\.\d+)\s*\))?"
+    subject = re.fullmatch(r"(" + ALIAS + ")" + qualifier + r"(?:\s+(?:cathode|electrode))?", normal(row["sample"]).strip())
     if not subject:
         return row
     label = subject[1]
-    named = re.compile(r"(?<![\w.])" + re.escape(label) + r"(?![\w.])")
+    named = re.compile(r"(?<![\w.])" + re.escape(label) + r"(?!\w|\.\d)")
     config = row["conditions"].get("cell", row["conditions"].get("cell_configuration"))
     kind = cell_kind(str(config or ""))
+    assignment = subject.groups()[1:] if subject[2] else None
+    if assignment:
+        stack = symmetric_stack(normal(config)) if isinstance(config, str) else None
+        if (kind != "symmetric_cell" or not stack or stack[0] != label or
+                re.search(r"\b(?:versus|vs|reference|control|comparator|compared)\b", config, re.I)):
+            return row
     if not kind or (row["measurement_subject_role"] in {"symmetric_cell","full_cell"} and row["measurement_subject_role"] != kind):
         return row
     result_source = next((p["text"] for p in pages if p["page"] == row["page"]), "")
@@ -375,13 +403,15 @@ def bind_reported_electrode_step(row, protocols, pages):
     if (len(candidates) != 1 or candidates[0]["cell_kind"] != kind or
             cell_kind(step["sample"]) != kind or
             re.search(r"\b(?:control|reference|variant|batch|comparator)\b", step["sample"], re.I) or
+            re.search(r"(?i:\b(?:cells?|specimens?|batches|samples?)\s+)(?:[A-Z]\d*|\d+)\b", step["sample"]) or
             not any(isinstance(e, dict) and e.get("page") == step["page"] for e in row["evidence"])):
         return row
     c = candidates[0]
     if c["sample_labels"] and not any(method_names_specimen(label, name, name) for name in c["sample_labels"]):
         return row
     method_page = next((p["text"] for p in pages if p["page"] == c["page"]), "")
-    if not method_names_specimen(label, c["text"], method_page):
+    formula = method_names_specimen(label, c["text"], method_page, assignment)
+    if not formula:
         return row
     settings = dict(c["settings"])
     declared_gas = step.get("conditions", {}).get("atmosphere")
@@ -396,11 +426,14 @@ def bind_reported_electrode_step(row, protocols, pages):
     for key in ("electrode_firing_duration_h", "electrode_firing_atmosphere"):
         if key not in settings and key not in missing:
             missing.append(key)
+    proof = {"candidate_id": c["candidate_id"], "step_role": c["step_role"], "sample_labels": [label],
+             "reported_operation": c["reported_operation"], "method": method, "applies_to": anchor}
+    if assignment:
+        proof["composition_assignment"] = {"variable": assignment[0], "value": assignment[1],
+                                          "source": {"page": c["page"], "text": formula}}
     return dict(row, conditions={**row["conditions"], **settings, "preparation_step_role": c["step_role"]},
                 missing_conditions=missing, evidence=row["evidence"] + ([method] if method not in row["evidence"] else []),
-                preparation_evidence={"candidate_id": c["candidate_id"], "step_role": c["step_role"],
-                                      "sample_labels": [label], "reported_operation": c["reported_operation"],
-                                      "method": method, "applies_to": anchor})
+                preparation_evidence=proof)
 
 
 def apply_preparations(result, preparations, page_count):

@@ -88,6 +88,37 @@ class ElectrodePreparationTests(unittest.TestCase):
             protocols = reported_electrode_protocols([step], wrong_pages)
             self.assertIs(original, bind_reported_electrode_step(original, protocols, wrong_pages))
 
+    def test_composition_qualifier_requires_source_substitution_and_equal_stack_ends(self):
+        label = "La0.75Sr0.25MnO3"
+        quote = "fired at 920 °C for 75 min in air"
+        method = "Symmetric cells used La1-ySryMnO3 electrodes. The cathodes were printed and " + quote + "."
+        pages = [{"page":2, "text":method}, {"page":6, "text":"Measured ASR for " + label + "."}]
+        step = dict(stage="electrode_fabrication", purpose="material_preparation", page=2, quote=quote,
+                    sample="Separate La0.75Sr0.25MnO3 and La0.8Sr0.2MnO3 symmetric electrodes")
+        protocols = reported_electrode_protocols([step], pages)
+        def record(sample, cell):
+            row = self.row(sample, kind="cathode", cell=cell)
+            row.update(measurement_evidence=row["evidence"][0], evidence_type="direct_measurement",
+                       missing_conditions=["electrode_preparation_binding", "normalization"])
+            row["evidence"].append({"page":2, "text":"Cell preparation."})
+            return row
+        cell = f"{label} | QZ | {label} symmetric cell"
+        sample = label + " (y = .25) cathode"
+        original = record(sample, cell)
+        linked = bind_reported_electrode_step(original, protocols, pages)
+        self.assertEqual(linked["conditions"]["electrode_firing_temperature_C"], 920)
+        self.assertEqual(linked["missing_conditions"], ["normalization"])
+        proof = linked["preparation_evidence"]["composition_assignment"]
+        self.assertEqual(proof, {"variable":"y", "value":".25", "source":{"page":2, "text":"La1-ySryMnO3"}})
+        for name, stack in [(sample.replace(".25)", ".75)"), cell), (sample.replace("y =", "x ="), cell),
+                            (label + " (y=.25, cell B)",cell), (sample+" versus another cathode",cell),
+                            (sample, cell.replace("| QZ |", "| QZ | AF1 +")), (sample, "symmetric cell"),
+                            (sample, cell+" versus the reference cell")]:
+            row = record(name, stack)
+            self.assertIs(row, bind_reported_electrode_step(row, protocols, pages))
+        other_variant = dict(step, sample=step["sample"]+" in cell B")
+        self.assertIs(original, bind_reported_electrode_step(original, reported_electrode_protocols([other_variant], pages), pages))
+
     def test_font_ligatures_and_temperature_symbol_preserve_source_anchor(self):
         text = "In the full cell, AB1 cathode layers were ﬁred at 870 ℃ for 3 h."
         selected, = self.preparation(text)
