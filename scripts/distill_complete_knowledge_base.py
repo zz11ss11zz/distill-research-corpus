@@ -21,6 +21,10 @@ from typing import Any, Iterable, Iterator
 from openpyxl import load_workbook
 from pypdf import PdfReader
 from evidence_audit import build_context_checks, write_atomic
+from measurement_evidence import build_measurements
+from property_candidates import build_property_candidates
+from sofc_reported_power import extract_corpus
+from sofc_reported_properties import extract_properties
 
 
 SCHEMA_VERSION = "1.0.0"
@@ -55,6 +59,8 @@ def configure_profile(root: Path, path: Path | None = None) -> None:
     global PROFILE, KEYWORD_GROUPS, VALUE_UNIT_RE, FORMULA_RE, FACT_EXTRACTION_VERSION
     PROFILE = load_profile(root, path)
     KEYWORD_GROUPS = {name: re.compile(pattern, re.IGNORECASE) for name,pattern in PROFILE.get("keyword_groups",{}).items()}
+    for name, target in PROFILE["evidence_rules"].get("property_catalog", {}).get("targets", {}).items():
+        KEYWORD_GROUPS[name] = re.compile(target["match"], re.I)
     VALUE_UNIT_RE = re.compile(PROFILE["value_unit_pattern"], re.IGNORECASE)
     FORMULA_RE = re.compile(PROFILE["formula_pattern"])
     FACT_EXTRACTION_VERSION = ENGINE_VERSION + ":" + PROFILE["profile_sha256"]
@@ -138,8 +144,11 @@ def inventory_files(root: Path) -> list[dict[str, Any]]:
         if not base.exists():
             raise FileNotFoundError(f"Missing canonical category directory: {base}")
         relative_base = relpath(base, root)
+        listing = ["rg", "--files"]
+        if PROFILE.get("pdf_folder_output"):
+            listing.extend(["--no-ignore", "--hidden", "--iglob", "*.pdf"])
         command = subprocess.run(
-            ["rg", "--files", relative_base],
+            [*listing, relative_base],
             cwd=root,
             capture_output=True,
             text=True,
@@ -150,6 +159,10 @@ def inventory_files(root: Path) -> list[dict[str, Any]]:
         if command.returncode not in (0, 1):
             raise RuntimeError(f"Unable to enumerate {relative_base}: {command.stderr.strip()}")
         enumerated = [root / Path(line.strip()) for line in command.stdout.splitlines() if line.strip()]
+        if PROFILE.get("pdf_folder_output"):
+            output_tree = local_path(root, PROFILE["pdf_folder_output"])
+            enumerated = [path for path in enumerated if not path.resolve().is_relative_to(output_tree)
+                          and path.resolve().is_relative_to(root.resolve())]
         for path in enumerated:
                 try:
                     readable_path = io_path(path)
@@ -288,9 +301,11 @@ def fact_candidates(pages: list[dict[str, Any]], source_id: str) -> list[dict[st
 
         for extraction_method, candidate in candidates:
             sentence = " ".join(clean_text(candidate).split())
-            if len(sentence) < 35 or len(sentence) > 1600:
+            if len(sentence) > 1600:
                 continue
             groups = [name for name, pattern in KEYWORD_GROUPS.items() if pattern.search(sentence)]
+            if len(sentence) < 35 and not any(g in PROFILE["evidence_rules"].get("property_catalog", {}).get("targets", {}) for g in groups):
+                continue
             values = [match.group(0).strip() for match in VALUE_UNIT_RE.finditer(sentence)]
             formulas = sorted(set(FORMULA_RE.findall(sentence)))
             temperatures = [match.group(0).strip() for match in TEMP_RE.finditer(sentence)]
@@ -869,6 +884,9 @@ def main() -> None:
     configure_profile(root, args.config)
     output = (root / args.output).resolve() if not args.output.is_absolute() else args.output.resolve()
     generated_at = utc_now()
+    review_file = PROFILE["evidence_rules"].get("measurement_reviews")
+    if review_file is not None and local_path(root, review_file).is_relative_to(output):
+        raise ValueError("Keep measurement review input outside the generated output directory")
     if (args.dry_run or args.apply or args.migration_output) and not args.migrate_facts:
         parser.error("--dry-run/--apply/--migration-output require --migrate-facts")
     previous_facts = load_preserved_facts(output / "evidence_facts.json", [root / p for p in args.verified_overlay])
@@ -1053,9 +1071,22 @@ def main() -> None:
         }
 
     source_hashes = {item["sha256"] for item in inventory if item["sha256"]}
-    context_checks = build_context_checks(
-        all_merged_facts, json.loads(documents_path.read_text(encoding="utf-8")), PROFILE)
+    documents = json.loads(documents_path.read_text(encoding="utf-8"))
+    context_checks = build_context_checks(all_merged_facts, documents, PROFILE)
+    dataset_ids = {s["source_id"] for s in unique if s["category"] == "dataset"}
+    measurements = build_measurements(root, PROFILE["evidence_rules"], all_merged_facts,
+                                      documents, dataset_ids - document_sources)
+    write_atomic(output / "measurement_evidence.json", measurements)
     write_atomic(output / "context_checks.json", context_checks)
+    catalog = PROFILE["evidence_rules"].get("property_catalog")
+    power_enabled = PROFILE["evidence_rules"].get("extract_reported_full_cell_power") is True
+    if power_enabled:
+        power_rows = extract_corpus(documents)
+        write_atomic(output / "reported_power_measurements.json", power_rows)
+        write_atomic(output / "reported_sofc_measurements.json", power_rows + extract_properties(documents))
+    if catalog:
+        write_atomic(output / "property_candidates.json", build_property_candidates(
+            all_merged_facts, documents, catalog, measurements["measurements"]))
     unique_source_category_counts = Counter(item["category"] for item in unique)
     manifest = {
         "$schema": "knowledge_base.schema.json",
@@ -1102,6 +1133,10 @@ def main() -> None:
             "tabular_data": "tabular_data_manifest.json",
             "master_collections": "master_collections.json",
             "context_checks": "context_checks.json",
+            "measurement_evidence": "measurement_evidence.json",
+            **({"property_candidates": "property_candidates.json"} if catalog else {}),
+            **({"reported_power_measurements": "reported_power_measurements.json"} if power_enabled else {}),
+            **({"reported_sofc_measurements": "reported_sofc_measurements.json"} if power_enabled else {}),
             **({"evidence_fact_dispositions": "evidence_fact_dispositions.json"} if dispositions_path else {}),
         },
         "quality_model": {

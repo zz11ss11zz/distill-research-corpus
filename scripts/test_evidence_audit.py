@@ -201,6 +201,75 @@ class EvidenceAuditTests(unittest.TestCase):
                                  "--root", str(self.root)], capture_output=True)
         self.assertNotEqual(result.returncode, 0)
 
+    def test_measurement_reviews_across_incremental_runs(self):
+        source = self.root / "literature/source.txt"
+        source.write_text("Samples A and B were tested in air at 298 K.\n\n"
+                          "Figure 1: LiFePO4 specific capacity curves for A and B overlap; "
+                          "readings near 150 and 160 mAh g-1 at cycles 1 and 3.\n\n"
+                          "Table 1: Control B delivered a specific capacity of 180 mAh g-1.",
+                          encoding="utf-8")
+        data = self.root / "tables"
+        data.mkdir()
+        (data / "compilation.csv").write_text("cycle,estimate\n2,155\n", encoding="utf-8")
+        self.raw_profile["canonical_roots"]["dataset"] = "tables"
+        self.raw_profile["evidence_rules"]["measurement_reviews"] = "reviews.json"
+        self.raw_profile["evidence_rules"]["property_catalog"] = {
+            "material": "LiFePO4", "fields": {"temperature": "298 K", "capacity": "mAh g-1"},
+            "targets": {"capacity": {"match": "specific capacity", "result": "capacity",
+                                     "conditions": ["temperature"]}}}
+        write_atomic(self.root / "config/research-corpus.json", self.raw_profile)
+        payload = {"schema_version": 1, "measurements": []}
+        write_atomic(self.root / "reviews.json", payload)
+        script = Path(__file__).with_name("run_incremental_distillation.py")
+        def run(entry):
+            return subprocess.run([sys.executable, "-B", str(entry), "--root", str(self.root)],
+                                  capture_output=True, text=True, encoding="utf-8")
+        first = run(script)
+        self.assertEqual(first.returncode, 0, first.stderr)
+        output = self.root / "outputs/json/knowledge_distillation"
+        def read(name):
+            return json.loads((output / name).read_text(encoding="utf-8"))
+        facts = read("evidence_facts.json")
+        figure = next(f for f in facts if "Figure 1" in f["evidence_text"])
+        table = next(f for f in facts if "Table 1" in f["evidence_text"])
+        self.assertIn(figure["fact_id"], read("measurement_evidence.json")["facts_without_measurement_review"])
+        anchor = {"source_id": figure["source_id"], "page": 1, "locator": "Figure 1"}
+        def step(key, kind, value, **extra):
+            return {"step_id": key, "kind": kind, "value": value, "unit": "mAh g-1", "anchor": anchor, **extra}
+        condition = {"field": "temperature", "value": "298 K", "anchor": dict(anchor, locator="Methods")}
+        steps = [step("low", "graph_read", "~150", precision_note="nearest ten"),
+                 step("high", "graph_read", "~160", precision_note="nearest ten"),
+                 step("mid", "interpolated", "~155", inputs=["low", "high"],
+                      method="Linear midpoint at cycle 2 between cycles 1 and 3"),
+                 step("db", "compiled", "155", inputs=["mid"],
+                      anchor={"source_id": read("datasets.json")[0]["source_id"], "locator": "CSV B2"})]
+        direct_anchor = dict(anchor, locator="Table 1, row B")
+        payload["measurements"] = [
+            {"measurement_id": "estimate", "fact_id": figure["fact_id"], "steps": steps,
+             "pairing": {"status": "needs_review", "conditions": [condition], "reason": "Overlapping A/B curves"}},
+            {"measurement_id": "control", "fact_id": table["fact_id"], "property": "capacity",
+             "steps": [step("table", "reported", "180", anchor=direct_anchor)],
+             "pairing": {"status": "paired", "sample": "B", "conditions": [condition],
+                         "anchor": direct_anchor, "basis": "Table row labels the control B"}}]
+        write_atomic(self.root / "reviews.json", payload)
+        second = run(script)
+        self.assertEqual(second.returncode, 0, second.stderr)
+        records = read("measurement_evidence.json")["measurements"]
+        self.assertEqual([r["measurement_id"] for r in records if r["directly_reported"]], ["control"])
+        self.assertTrue(records[0]["includes_graph_estimate"])
+        self.assertEqual(records[0]["pairing"]["status"], "needs_review")
+        self.assertEqual(records[0]["steps"], steps)
+        linked = [link for r in read("property_candidates.json")["records"]
+                  for link in r.get("measurement_links", [])]
+        self.assertEqual([link["measurement_id"] for link in linked], ["control"])
+        self.assertEqual(linked[0]["pairing"]["conditions"], [condition])
+        self.assertEqual(read("evidence_facts.json"), facts)
+        steps[2]["inputs"] = ["low", "db"]
+        write_atomic(self.root / "reviews.json", payload)
+        invalid = run(script.with_name("validate_knowledge_distillation.py"))
+        self.assertNotEqual(invalid.returncode, 0)
+        self.assertIn("earlier steps", invalid.stderr)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

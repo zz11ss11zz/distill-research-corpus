@@ -44,6 +44,21 @@ def main():
             manifest=json.loads((target/"outputs/json/knowledge_distillation/manifest.json").read_text(encoding="utf-8"))
             jsonschema.validate(manifest,schema)
             assert manifest["statistics"]["evidence_fact_candidates"] > 0,example
+            if example.name == "sofc":
+                output = target / "outputs/json/knowledge_distillation"
+                rows = json.loads((output / "property_candidates.json").read_text(encoding="utf-8"))["records"]
+                properties = {r["property"]: r for r in rows if r["material_candidates"] == ["LaCoO3"]}
+                expected = {"oxide_ion_conductivity", "porosity", "chromium_tolerance", "so2_tolerance",
+                            "thermal_stability", "ysz_high_temperature_compatibility"}
+                assert expected <= properties.keys(), properties
+                for key in expected:
+                    row = properties[key]
+                    assert row["result_candidates"] and not row["missing_or_ambiguous"], row
+                    assert row["source"]["page"] == 1 and (target / row["source"]["path"]).is_file(), row
+                    assert row["status"] == "needs_review", row
+                partial = next(r for r in rows if r["source"]["quote"] == "Porosity was 41%.")
+                assert set(partial["missing_or_ambiguous"]) == {"sample_identity", "method", "layer"}, partial
+                assert partial["result_candidates"] == ["41%"] and partial["status"] == "needs_review", partial
             claims = target / "conclusions.example.json"
             if claims.exists():
                 command = [sys.executable, "-B", str(ROOT / "scripts/bind_research_conclusions.py"),

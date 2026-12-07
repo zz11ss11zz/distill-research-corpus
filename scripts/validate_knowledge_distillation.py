@@ -5,6 +5,10 @@ import hashlib
 import json
 from pathlib import Path
 from evidence_audit import build_context_checks
+from measurement_evidence import build_measurements
+from property_candidates import build_property_candidates
+from sofc_reported_power import extract_corpus
+from sofc_reported_properties import extract_properties
 
 
 def load(path: Path):
@@ -29,6 +33,35 @@ def main() -> None:
     masters = load(output / "master_collections.json")["collections"]
 
     statistics = manifest["statistics"]
+    catalog = manifest["scope"].get("evidence_rules", {}).get("property_catalog")
+    measurements = []
+    report_coverage = {}
+    if manifest["scope"]["evidence_rules"].get("extract_reported_full_cell_power") is True:
+        if (manifest["artifacts"].get("reported_power_measurements") != "reported_power_measurements.json"
+                or load(output / "reported_power_measurements.json") != extract_corpus(documents)):
+            raise ValueError("Reported power measurement output is stale or modified")
+        if "reported_sofc_measurements" in manifest["artifacts"] and load(output / "reported_sofc_measurements.json") != extract_corpus(documents) + extract_properties(documents):
+            raise ValueError("SOFC measurement output is stale or modified")
+        if "reported_sofc_measurements" in manifest["artifacts"]:
+            rows = load(output / "reported_sofc_measurements.json")
+            covered = {row["source_sha256"] for row in rows}
+            report_coverage = {
+                "stage": "deterministic_extraction",
+                "direct_sofc_results": len(rows),
+                "paper_ids_without_direct_results": [d["source_id"] for d in documents
+                                                     if d["category"] == "paper" and d["sha256"] not in covered],
+                "property_recall": "requires_independent_source_review",
+            }
+    if "measurement_evidence" in manifest["artifacts"]:
+        expected = build_measurements(root, manifest["scope"]["evidence_rules"], facts, documents,
+                                      {d["source_id"] for d in datasets} - {d["source_id"] for d in documents})
+        if load(output / "measurement_evidence.json") != expected:
+            raise ValueError("Measurement evidence is stale or modified")
+        measurements = expected["measurements"]
+    if catalog:
+        expected = build_property_candidates(facts, documents, catalog, measurements)
+        if manifest["artifacts"].get("property_candidates") != "property_candidates.json" or load(output / "property_candidates.json") != expected:
+            raise ValueError("Property candidate index is missing, modified or stale")
     if "context_checks" in manifest["artifacts"]:
         expected_checks = build_context_checks(facts, documents, {
             "evidence_rules": manifest["scope"]["evidence_rules"],
@@ -72,6 +105,7 @@ def main() -> None:
             {
                 "status": "ok",
                 "schema": schema_status,
+                **report_coverage,
                 "source_paths": len(inventory),
                 "unique_sources": len(source_ids),
                 "document_records": len(documents),

@@ -1,5 +1,62 @@
 # Changelog
 
+## 0.6.8 — 2026-12-06
+
+- Check the quantity actually reported, its source and its unit against the target property's measurement contract. Keep auxiliary fit and characterization parameters traceable. Distinguish total and component electrode resistances.
+- Link electrode firing conditions from the preparation section to results for the matching specimen and cell. Preserve the fabrication and result pages and record unresolved assignments for review.
+- Use the figure, specimen and preparation series to distinguish electrodes with the same composition fired at different temperatures. Check whether a reported gas applies to the cell power test before exporting it as an operating condition.
+
+## 0.6.7
+
+- Gate direct experimental records on the measured subject's role and evidence type, with physical-page anchors. Preserve the measurement basis of cathode-containing composites and cells. Bind method-page EIS excitation parameters to results from the same protocol.
+
+## 0.6.6
+
+- Run original-PDF reading and a second property-by-property source check in the default SOFC pipeline. Publish experimental results with evidence, coverage, missing conditions, and per-PDF resume support. The same entry point accepts a plain PDF folder and a property catalog.
+
+## 0.6.5
+
+- Bind explicit cathode operating points and substitution series across electrochemical properties. Retain crystallographic direction, temperature window and method when extracting thermal expansion tables.
+- Expose empty direct exports in CLI validation and document an independent source-reading workflow with document-by-property coverage checks.
+
+## 0.6.4
+
+- Bind composition-specific values to shared test conditions, including explicit temperature columns in conductivity tables. Preserve the source scope and image method for regional porosity.
+
+## 0.6.3
+
+- Preserve conductivity intervals, comparative porosity observations and reported Rp with its electrode scope and evidence. Scope SOFC ionic-conductivity and YSZ compatibility candidates to the measured quantity or contact partner.
+
+## 0.6.2
+
+- Recover a sample-labelled temperature/power series through a corroborated panel assignment. Preserve author-reported symmetric-cell ASR and electrical conductivity peaks in the SOFC measurement export.
+
+## 0.6.1
+
+- Extract explicitly bound full-cell peak power observations in the SOFC example, including ordered temperature series. Preserve source hashes, physical pages, formula aliases and acquisition qualifiers. Exclude common PDF temperature encoding artifacts and impedance circuit labels from material candidates.
+
+## 0.6.0 — 2026-12-05
+
+- Connect explicitly scoped measurement reviews, including conditions on other pages, to the property candidate index. Validate reviewed sample identities and identify explicit aliases of an original observation.
+- Consume primary-page rechecks through the SOFC screening CLI. Check raw sample/property/value bindings and duplicate references, report quantitative and qualitative counts, and evaluate multi-point measurements under their individual conditions.
+
+## 0.5.1 — 2026-12-05
+
+- Reuse sample-specific measurements and contextual reviews in published SOFC snapshots, verify primary source identities, and distinguish documented source gaps from incomplete bindings. Preserve verified specimen routes, temperature intervals and derived resistance provenance.
+
+## 0.5.0 — 2026-12-05
+
+- Add opt-in SOFC published-master screening: bind samples to reviewed page evidence, retain original measurements and condition gaps, evaluate versioned hard/bonus criteria, and validate a reproducible derived report. Existing extraction profiles and caches are compatible.
+
+## 0.4.1 — 2026-12-05
+
+- Add a profile-defined property review index to the SOFC example. Preserve incomplete quantitative and qualitative evidence with source positions, possible materials and condition gaps. The changed example profile refreshes cached candidates.
+
+## 0.4.0 — 2026-12-05
+
+- Emit measurement acquisition chains and explicitly reviewed sample/condition bindings during incremental distillation. Optional review inputs can reference different pages and data sources.
+- Existing profiles remain valid. The additive index is rebuilt from current reviews and retained candidates. Existing page caches, fact IDs and verification decisions can be reused.
+
 ## 0.3.1 — 2026-11-02
 
 - Include verified supporting information beside main articles with SI-prefixed filenames and original attachment formats.

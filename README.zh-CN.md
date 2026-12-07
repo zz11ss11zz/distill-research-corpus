@@ -1,4 +1,4 @@
-<h1 align="center">Research Corpus Distillation</h1>
+<h1 align="center">科研资料蒸馏</h1>
 
 <h3 align="center">本地优先的科研资料提取 · 各项目独立维护材料配置</h3>
 
@@ -8,10 +8,10 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/Status-Development%20preview-D99A36" alt="开发预览版" />
+  <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
+  <img src="https://img.shields.io/badge/%E7%8A%B6%E6%80%81-%E5%BC%80%E5%8F%91%E9%A2%84%E8%A7%88-D99A36" alt="开发预览版" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
-  <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="可追溯 JSON 输出" />
+  <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
 
 <p align="center">
@@ -34,7 +34,9 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**当前状态：开发预览版（0.3.1）。** 仓库中的电池、合金和 SOFC 示例均使用合成测试数据。机器提取候选不等于已核验的科学测量结果。本仓库不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**当前为开发预览版。** 当前包版本见 [VERSION](VERSION)。仓库中的电池、合金和 SOFC 示例均使用合成测试数据。机器提取候选不等于已核验的科学测量结果。本仓库不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+
+若同一篇论文在表格中给值、在方法页给气氛，可通过已有核验记录将两处定位绑到具体样品和性质。样品标识、同一测量的别名和去重方法见[测量证据格式](references/measurement-evidence.md)。使用 SOFC 示例的项目可通过[筛选入口](examples/sofc/references/screening.md)读取原文补核记录，分别统计定量测量和定性结果。
 
 ## 架构
 
@@ -68,7 +70,7 @@
 
 ```sh
 python -m venv .venv
-# Activate the environment using your shell's normal activation command.
+# 使用当前终端的激活命令启用虚拟环境。
 python -m pip install -r requirements.txt
 python scripts/preflight_corpus.py --root examples/battery
 python scripts/run_incremental_distillation.py --root examples/battery
@@ -150,8 +152,20 @@ GitHub Actions 会在 Windows 和 Ubuntu 上运行测试样本及仓库检查。
 
 默认保留源文件；默认生成项目 literature 下的 paper、patent、thesis 分类目录及literature-ledger.xlsx；旧入库适配器保留 CSV、Markdown、JSON 同步能力。已有项目台账、编号与蒸馏源目录优先，登记入库不等于科学核验。详见[文献整理入口](skills/organize-literature/SKILL.md)。
 
-![Literature intake workflow](skills/organize-literature/docs/workflow.svg)
+文献整理流程包括分类、查重、命名和登记。
 
-[Standalone literature organizer](https://github.com/zz11ss11zz/organize-literature) · [Usage guide](skills/organize-literature/README.md)
+[独立文献整理工具](https://github.com/zz11ss11zz/organize-literature) · [使用指南（英文）](skills/organize-literature/README.md)
 
 SI 与正文一起归入 paper/，增加 SI 文件名前缀、保留附件原格式，并在总账中关联正文。
+
+## 批量读取实验 PDF
+
+SOFC 示例可直接读取论文目录。默认阅读器通过已登录的 Codex CLI 处理每篇 PDF 的分页文本和渲染图，再逐项复查原文。离线项目可以通过 `DISTILL_PDF_READER` 指定本地阅读程序。
+
+~~~text
+python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
+~~~
+
+成功后在输入目录下的 `outputs/json/knowledge_distillation/experimental_results.json` 读取结果。每条含样品、性质、结果、测试条件和物理页定位，缺条件的记录保留为 `needs_review`。其他材料体系使用 `--config <项目配置.json>` 提供性质清单。
+
+比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。

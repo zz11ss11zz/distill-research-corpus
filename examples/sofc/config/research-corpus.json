@@ -7,7 +7,7 @@
   },
   "inbox": "inbox",
   "keyword_groups": {
-    "electrochemical_performance": "\\b(?:ASR|ASPR|Rp|polarization resistance|area[- ]specific resistance|power density|current density|OCV)\\b",
+    "electrochemical_performance": "\\b(?:ASR|ASPR|Rp|polarization resistance|area[- ]specific resistance|power densit(?:y|ies)|current density|OCV)\\b",
     "transport": "conductivit|surface exchange|diffusion coefficient|\\bk\\*?chem\\b|\\bD\\*?chem\\b|activation energy",
     "stability_degradation": "stability|degradation|durability|aging|ageing|thermal cycl|long[- ]term",
     "poisoning_segregation": "chromium|Cr poisoning|sulfur|SO2|CO2|poisoning|segregation|SrCrO4|LaCrO3",
@@ -18,6 +18,271 @@
   "formula_pattern": "\\b(?:[A-Z][a-z]?(?:\\d+(?:\\.\\d+)?)?){2,}(?:O\\d*(?:[+\\-−]?δ|[+\\-−]?x)?)?\\b",
   "master_sources": [],
   "evidence_rules": {
+    "read_experimental_pdfs": true,
+    "experimental_scope": {
+      "accepted_subject_roles": ["cathode", "cathode_material", "composite_cathode", "full_cell", "symmetric_cell"],
+      "description": "Cathode material and electrode properties, cathode-containing composite electrodes, and explicitly identified cell-level performance. Assign the role of the subject of the reported property. An electrolyte phase mixed into a cathode is a component of that composite; a separate electrolyte film or reference pellet is a different specimen. Preserve composite, symmetric-cell and full-cell measurement bases."
+    },
+    "extract_reported_full_cell_power": true,
+    "property_catalog": {
+      "material": "\\b(?!(?:CPE[0-9]+|SO2|CO2|Cr2O3|O2|H2O|H2)\\b)(?=[A-Za-z0-9.δ−-]*\\d)(?:[A-Z][a-z]?(?:\\d+(?:\\.\\d+)?)?){2,}(?:[-−]δ)?\\b",
+      "fields": {
+        "temperature": "\\b\\d+(?:\\.\\d+)?\\s*(?:°\\s*C|℃|\\bK\\b)",
+        "temperature_interval": "\\d+\\s*(?:[-–−]|to)\\s*\\d+\\s*(?:°\\s*C|℃|K\\b)",
+        "atmosphere": "\\b(?:dry air|wet air|air|argon|nitrogen|vacuum|pure oxygen|oxygen atmosphere|pO2\\s*=\\s*[\\d.]+\\s*\\w+)\\b",
+        "duration": "\\b\\d+(?:\\.\\d+)?\\s*(?:hours?|h\\b|min(?:utes?)?)",
+        "cell": "(?:symmetric(?:al)?|full|single|three[- ]electrode)[- ]cell",
+        "normalization": "per electrode|single[- ]electrode|divided by (?:two|2)",
+        "layer": "\\bcathode(?: layer)?\\b|\\belectrode layer\\b|\\bpellet\\b|\\bsupport\\b",
+        "method": "\\bSEM\\b|mercury (?:intrusion|porosimetry)|Archimedes",
+        "load": "open[- ]circuit|\\bOCV\\b|\\d+(?:\\.\\d+)?\\s*m?A\\s*(?:/cm[²2]|cm[−-]2)",
+        "contact": "direct(?:ly)?\\s+(?:contact|mix)|in contact with|mixture with|diffusion couple",
+        "outcome": "(?:no |without |no detectable )?(?:new phases?|secondary phases?|reaction products?|interdiffusion|decomposition|phase changes?)|(?:increased|decreased|retained|remained|degraded|unchanged|stable|reacted|no reaction)\\b.{0,80}",
+        "fraction": "\\d+(?:\\.\\d+)?\\s*%",
+        "resistance": "\\d+(?:\\.\\d+)?\\s*(?:Ω|ohm)\\s*[·.]?\\s*cm[²2]",
+        "conductivity": "\\d+(?:\\.\\d+)?\\s*S\\s*(?:/\\s*cm|[·.]?\\s*cm\\s*[\\^−-]?[−-]?[¹1])",
+        "power": "\\d+(?:\\.\\d+)?\\s*m?W\\s*(?:/\\s*cm[²2]|[·.]?\\s*cm[−-][²2])",
+        "exchange": "[\\d.]+(?:\\s*[×x]\\s*10\\s*[\\^−-]?[−-]?\\d+|[eE][+-]?\\d+)?\\s*cm\\s*(?:/\\s*s|[·.]?\\s*s[−-]1)",
+        "diffusion": "[\\d.]+(?:\\s*[×x]\\s*10\\s*[\\^−-]?[−-]?\\d+|[eE][+-]?\\d+)?\\s*cm[²2]\\s*(?:/\\s*s|[·.]?\\s*s[−-]1)",
+        "expansion": "[\\d.]+\\s*(?:ppm/K|[×x]\\s*10\\s*[−-]6\\s*K[−-]1)",
+        "cr_source": "\\d+(?:\\.\\d+)?\\s*(?:ppm|wt\\s*%|vol\\s*%|%)\\s*(?:Cr\\b|chromium)|Cr[₂2]O[₃3]|Fe[-–]Cr|chromia",
+        "so2_exposure": "\\d+(?:\\.\\d+)?\\s*(?:ppm|vol\\s*%|%)\\s*(?:SO[₂2]|sul(?:f|ph)ur dioxide)"
+      },
+      "targets": {
+        "ASR": {
+          "measurement_contract": {
+            "quantity_ids": ["polarization_resistance", "localized_resistance", "resistance_change_fraction", "resistance_ratio"],
+            "numeric_dimensions": {
+              "polarization_resistance": ["resistance_area", "resistance"],
+              "localized_resistance": ["resistance_area", "resistance"],
+              "resistance_change_fraction": ["ratio"],
+              "resistance_ratio": ["ratio"]
+            },
+            "quantity_relations": {
+              "resistance_ratio": {"operation": "ratio", "operand_quantities": ["polarization_resistance", "localized_resistance"]},
+              "resistance_change_fraction": {"operation": "fractional_change", "operand_quantities": ["polarization_resistance", "localized_resistance"]}
+            },
+            "excluded_quantity_label_pattern": "\\b(?:exponents?|reaction orders?|activation energ(?:y|ies)|activation enthalp(?:y|ies))\\b|幂指数|反应级数|活化能",
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Retain the measured electrode, cell or identified impedance-component resistance with its stated basis. A fractional change or ratio must compare actual resistances. Activation energies, power-law exponents and capacitance fit parameters are different quantities."
+          },
+          "match": "\\bASR\\b|polarization resistance|area[- ]specific resistance|\\bRp\\b",
+          "result": "resistance",
+          "conditions": [
+            "temperature",
+            "atmosphere",
+            "cell",
+            "normalization"
+          ]
+        },
+        "electrical_conductivity": {
+          "measurement_contract": {
+            "quantity_ids": ["electrical_conductivity", "conductivity_ratio"],
+            "numeric_dimensions": {
+              "electrical_conductivity": ["conductivity"],
+              "conductivity_ratio": ["ratio"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Total or electronic electrical conductivity and its own measured trends, bounds or ratios. Preserve which carrier basis was measured."
+          },
+          "match": "(?:electrical|electronic|total) conductivity",
+          "result": "conductivity",
+          "conditions": [
+            "temperature",
+            "atmosphere"
+          ]
+        },
+        "peak_power_density": {
+          "atmosphere_protocol": "cell_power",
+          "measurement_contract": {
+            "quantity_ids": ["peak_power_density", "peak_power_density_ratio"],
+            "numeric_dimensions": {
+              "peak_power_density": ["power_per_area"],
+              "peak_power_density_ratio": ["ratio"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "A measured maximum of a cell power-density curve, or a relative comparison of such maxima."
+          },
+          "match": "(?:peak|maximum) power densit(?:y|ies)",
+          "result": "power",
+          "conditions": [
+            "temperature",
+            "atmosphere",
+            "cell"
+          ]
+        },
+        "oxygen_surface_exchange_coefficient": {
+          "measurement_contract": {
+            "quantity_ids": ["oxygen_surface_exchange_coefficient", "surface_exchange_coefficient_ratio"],
+            "numeric_dimensions": {
+              "oxygen_surface_exchange_coefficient": ["velocity"],
+              "surface_exchange_coefficient_ratio": ["ratio"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Surface exchange coefficient with its original tracer or chemical definition and reported trends or ratios."
+          },
+          "match": "surface exchange coefficient|\\bkchem\\b",
+          "result": "exchange",
+          "conditions": [
+            "temperature",
+            "atmosphere"
+          ]
+        },
+        "oxygen_diffusion_coefficient": {
+          "measurement_contract": {
+            "quantity_ids": ["oxygen_diffusion_coefficient", "diffusion_coefficient_ratio"],
+            "numeric_dimensions": {
+              "oxygen_diffusion_coefficient": ["diffusivity"],
+              "diffusion_coefficient_ratio": ["ratio"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Oxygen diffusion coefficient with the stated tracer or chemical basis and measured kinetics. Relaxation time itself is a distinct quantity."
+          },
+          "match": "diffusion coefficient|\\bDchem\\b",
+          "result": "diffusion",
+          "conditions": [
+            "temperature",
+            "atmosphere"
+          ]
+        },
+        "thermal_expansion_coefficient": {
+          "measurement_contract": {
+            "quantity_ids": ["thermal_expansion_coefficient"],
+            "numeric_dimensions": {
+              "thermal_expansion_coefficient": ["inverse_temperature"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Thermal expansion coefficient, including its reported temperature interval and measurement direction."
+          },
+          "match": "thermal expansion coefficient|\\bTEC\\b",
+          "result": "expansion",
+          "conditions": [
+            "temperature_interval"
+          ]
+        },
+        "oxide_ion_conductivity": {
+          "measurement_contract": {
+            "quantity_ids": ["oxide_ion_conductivity", "oxide_ion_conductivity_ratio"],
+            "numeric_dimensions": {
+              "oxide_ion_conductivity": ["conductivity"],
+              "oxide_ion_conductivity_ratio": ["ratio"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Oxygen-ion conductivity established by carrier-selective measurement or quantitative separation. Total electrical conductivity alone cannot establish the ionic component."
+          },
+          "require_scoped_result": true,
+          "match": "(?:oxygen[- ]ion(?:ic)?|oxide[- ]ion(?:ic)?|ionic) conductivit(?:y|ies)",
+          "result": "conductivity",
+          "conditions": [
+            "temperature",
+            "atmosphere"
+          ]
+        },
+        "porosity": {
+          "measurement_contract": {
+            "quantity_ids": ["pore_fraction", "pore_morphology"],
+            "numeric_dimensions": {
+              "pore_fraction": ["ratio"],
+              "pore_morphology": []
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Void fraction or direct qualitative observation of pore structure in the identified specimen, layer or image region. Pore or particle size alone is a different quantity."
+          },
+          "match": "\\bporosit(?:y|ies)\\b",
+          "result": "fraction",
+          "conditions": [
+            "layer",
+            "method"
+          ]
+        },
+        "chromium_tolerance": {
+          "measurement_contract": {
+            "quantity_ids": ["exposure_response", "performance_change_fraction", "degradation_rate", "time_to_endpoint"],
+            "numeric_dimensions": {
+              "exposure_response": [],
+              "performance_change_fraction": ["ratio"],
+              "degradation_rate": ["relative_rate"],
+              "time_to_endpoint": ["time"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Changes or persistence during or after a defined chromium exposure. A concentration or elapsed time used only as a test setting is not a measured response."
+          },
+          "match": "\\bchromium\\b|\\bCr\\b|Cr[₂2]O[₃3]",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "duration",
+            "atmosphere",
+            "cr_source"
+          ]
+        },
+        "so2_tolerance": {
+          "measurement_contract": {
+            "quantity_ids": ["exposure_response", "performance_change_fraction", "degradation_rate", "time_to_endpoint"],
+            "numeric_dimensions": {
+              "exposure_response": [],
+              "performance_change_fraction": ["ratio"],
+              "degradation_rate": ["relative_rate"],
+              "time_to_endpoint": ["time"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Changes or persistence during or after sulfur dioxide exposure. Record the monitored property, exposure and response basis."
+          },
+          "match": "\\bSO[₂2]\\b|sul(?:f|ph)ur dioxide",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "duration",
+            "atmosphere",
+            "so2_exposure"
+          ]
+        },
+        "thermal_stability": {
+          "measurement_contract": {
+            "quantity_ids": ["stability_observation", "performance_change_fraction", "degradation_rate", "transition_temperature", "time_to_endpoint", "cycles_to_endpoint"],
+            "numeric_dimensions": {
+              "stability_observation": [],
+              "performance_change_fraction": ["ratio"],
+              "degradation_rate": ["relative_rate"],
+              "transition_temperature": ["temperature"],
+              "time_to_endpoint": ["time"],
+              "cycles_to_endpoint": ["cycles"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Measured persistence, change or recovery of phase, microstructure or performance during or after a documented heating, hold, cycle or sustained operation. Preserve test atmosphere including gas challenges. A standalone lattice spacing, elemental map, temperature setting or exposure duration does not measure stability."
+          },
+          "match": "thermal stability|thermal cycl|aging|ageing|long[- ]term|durability",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "duration",
+            "atmosphere",
+            "load"
+          ]
+        },
+        "ysz_high_temperature_compatibility": {
+          "measurement_contract": {
+            "quantity_ids": ["contact_reaction_observation", "reaction_layer_thickness", "reaction_phase_fraction", "reaction_onset_temperature"],
+            "numeric_dimensions": {
+              "contact_reaction_observation": [],
+              "reaction_layer_thickness": ["length"],
+              "reaction_phase_fraction": ["ratio"],
+              "reaction_onset_temperature": ["temperature"]
+            },
+            "evidence_types": ["direct_measurement", "derived_from_measured_data", "direct_observation"],
+            "definition": "Observed response to heating the target material in contact with YSZ. Characterize observed phases, interfacial reaction layer or onset. A different electrolyte does not establish YSZ compatibility."
+          },
+          "require_scoped_result": true,
+          "match": "^(?=.*(?:\\bYSZ\\b|yttria[- ]stabili[sz]ed zirconia))(?=.*(?:compatib|contact|react|interdiffus|secondary phase|mixture))",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "duration",
+            "contact"
+          ]
+        }
+      }
+    },
     "candidate_status": "source_located_not_human_verified",
     "reference": "evidence-rules.md",
     "required_context": [

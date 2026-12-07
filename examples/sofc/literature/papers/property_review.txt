@@ -1,0 +1,15 @@
+Synthetic evidence for testing only. All results are invented.
+
+LaCoO3 had an oxide-ion conductivity of 0.02 S/cm at 650 °C in dry air.
+
+SEM showed a LaCoO3 cathode layer porosity of 32%.
+
+LaCoO3 remained stable in dry air with a Cr2O3 source at 650 °C for 100 h.
+
+After exposure to 10 ppm SO2 in dry air for 20 h at 650 °C, the resistance of LaCoO3 increased by 3%.
+
+During aging in air at 650 °C for 200 h under open-circuit conditions, LaCoO3 retained 97% of its conductivity.
+
+LaCoO3 in contact with YSZ showed no secondary phase after 100 h at 1000 °C.
+
+Porosity was 41%.
