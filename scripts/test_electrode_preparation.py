@@ -1,4 +1,5 @@
 import unittest
+from itertools import permutations
 
 from electrode_preparation import (electrode_preparations, apply_preparations,
                                    reported_electrode_protocols, bind_reported_electrode_step)
@@ -9,7 +10,7 @@ class ElectrodePreparationTests(unittest.TestCase):
         return electrode_preparations([{"page":2,"text":text}])
 
     def row(self, sample="AB1 cathode", kind="symmetric_cell", link=None, **conditions):
-        return dict(sample=sample, property="ASR", page=6,
+        return dict(sample=sample, property="ASR", result_kind="scalar", page=6,
                     measurement_subject_role=kind, role_evidence={"page":4,"text":sample},
                     measurement_evidence={"page":2,"text":"EIS methods."},
                     evidence=[{"page":6,"text":"Table 3 measured resistances for "+sample}],
@@ -110,14 +111,27 @@ class ElectrodePreparationTests(unittest.TestCase):
         self.assertEqual(linked["missing_conditions"], ["normalization"])
         proof = linked["preparation_evidence"]["composition_assignment"]
         self.assertEqual(proof, {"variable":"y", "value":".25", "source":{"page":2, "text":"La1-ySryMnO3"}})
+        for qualifier in ("(y = .25)", "y=.25"):
+            for fields in permutations((label, "cathode", qualifier)):
+                row = record(" ".join(fields), cell)
+                updated = bind_reported_electrode_step(row, protocols, pages)
+                self.assertEqual(updated["preparation_evidence"]["composition_assignment"], proof, fields)
+                self.assertEqual(updated["conditions"], linked["conditions"], fields)
         for name, stack in [(sample.replace(".25)", ".75)"), cell), (sample.replace("y =", "x ="), cell),
                             (label + " (y=.25, cell B)",cell), (sample+" versus another cathode",cell),
                             (sample, cell.replace("| QZ |", "| QZ | AF1 +")), (sample, "symmetric cell"),
-                            (sample, cell+" versus the reference cell")]:
+                            (sample, cell+" versus the reference cell"),
+                            (sample + " (y=.25)", cell), (sample.replace("(y = .25)", "(y = .25, .50)"), cell),
+                            (sample + " and La0.8Sr0.2MnO3", cell), (sample + " sample B", cell),
+                            ("electrode " + sample, cell), (label + " cathode (y > .25)", cell)]:
             row = record(name, stack)
             self.assertIs(row, bind_reported_electrode_step(row, protocols, pages))
         other_variant = dict(step, sample=step["sample"]+" in cell B")
         self.assertIs(original, bind_reported_electrode_step(original, reported_electrode_protocols([other_variant], pages), pages))
+        # A single named subject can still express a two-specimen observation.
+        for comparison in (dict(original, result_kind="qualitative", value="Lower ASR than the undoped reference."),
+                           dict(original, quantity_relation={"operation":"difference","operands":[label,"control"]})):
+            self.assertIs(comparison, bind_reported_electrode_step(comparison, protocols, pages))
 
     def test_font_ligatures_and_temperature_symbol_preserve_source_anchor(self):
         text = "In the full cell, AB1 cathode layers were ﬁred at 870 ℃ for 3 h."

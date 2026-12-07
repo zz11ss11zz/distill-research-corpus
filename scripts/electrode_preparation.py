@@ -13,6 +13,9 @@ LAYER = re.compile(r"\b(?:cathod(?:e|es|ic)|electrod(?:e|es)|coated|screen[- ]pr
 NON_LAYER = re.compile(r"\b(?:precursors?|powders?|bars?|compacts?|pellets?|bilayers?|disks?|mixtures?)\b", re.I)
 CONTEXT_PREPARATION = re.compile(r"\b(?:ink|slurry|paste|printed|coated|deposited|electrodes?|cathodes?)\b", re.I)
 ALIAS = r"[A-Z][A-Za-z0-9.₀-₉δ+\-−‑–]{1,64}"
+ASSIGNMENT = re.compile(r"(?P<paren>\(\s*)?(?<![\w.])(?P<variable>[xyz])\s*=\s*"
+                        r"(?P<value>\d+(?:\.\d+)?|\.\d+)(?![\w.])(?(paren)\s*\))")
+ELECTRODE_ROLE = re.compile(r"(?<![\w.-])(?:cathode|electrode)(?![\w.-])", re.I)
 SUBJECT = re.compile(rf"\b({ALIAS})\s+(?:cathodes?|electrodes?|slurry|ink|paste|powders?)\b")
 EXCLUDE_ALIAS = {"SEM", "EIS", "XRD", "AC", "DC", "SOFC"}
 APPLICABLE = {"cathode", "composite_cathode", "full_cell", "symmetric_cell"}
@@ -347,6 +350,24 @@ def method_names_specimen(label, method, page, assignment=None):
     return None
 
 
+def single_electrode_subject(sample):
+    """Read an identifier, one optional role and one optional composition assignment in any order."""
+    text = normal(sample)
+    assignments = list(ASSIGNMENT.finditer(text))
+    if len(assignments) > 1:
+        return None
+    assignment = None
+    if assignments:
+        token = assignments[0]
+        assignment = token["variable"], token["value"]
+        text = text[:token.start()] + " " + text[token.end():]
+    remaining, roles = ELECTRODE_ROLE.subn(" ", text)
+    label = remaining.strip(" \n\r\t,:;")
+    if roles > 1 or not re.fullmatch(ALIAS, label):
+        return None
+    return label, assignment
+
+
 def bind_reported_electrode_step(row, protocols, pages):
     """Resolve a missing link for a single identified electrode in its reported cell."""
     # Earlier reading caches may contain an already linked, page-anchored
@@ -373,18 +394,17 @@ def bind_reported_electrode_step(row, protocols, pages):
             return dict(row, conditions=conditions, preparation_evidence={**previous, "step_role": "assembly_firing"})
     if ("electrode_preparation_binding" not in row.get("missing_conditions", []) or
             row.get("preparation_evidence") or row.get("measurement_subject_role") not in APPLICABLE or
+            row.get("result_kind") not in {"scalar", "range"} or row.get("quantity_relation") or
             row.get("evidence_type") not in {"direct_measurement", "derived_from_measured_data"}):
         return row
     # Multiple specimens or sample modifiers need their own explicit assignment.
-    qualifier = r"(?:\s*\(\s*([xyz])\s*=\s*(\d+(?:\.\d+)?|\.\d+)\s*\))?"
-    subject = re.fullmatch(r"(" + ALIAS + ")" + qualifier + r"(?:\s+(?:cathode|electrode))?", normal(row["sample"]).strip())
+    subject = single_electrode_subject(row["sample"])
     if not subject:
         return row
-    label = subject[1]
+    label, assignment = subject
     named = re.compile(r"(?<![\w.])" + re.escape(label) + r"(?!\w|\.\d)")
     config = row["conditions"].get("cell", row["conditions"].get("cell_configuration"))
     kind = cell_kind(str(config or ""))
-    assignment = subject.groups()[1:] if subject[2] else None
     if assignment:
         stack = symmetric_stack(normal(config)) if isinstance(config, str) else None
         if (kind != "symmetric_cell" or not stack or stack[0] != label or
