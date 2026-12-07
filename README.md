@@ -87,6 +87,8 @@ python scripts/run_incremental_distillation.py --root examples/sofc
 
 ## Use your own project
 
+### Extract experimental results from PDFs
+
 For a folder of SOFC cathode papers, run the following command from the skill directory.
 
 ```sh
@@ -94,6 +96,8 @@ python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --pre
 ```
 
 The default reader sends the original pages to the service configured for your signed-in Codex CLI. Set `DISTILL_PDF_READER` to a local reader executable for offline use. The command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
+
+### Configure a project profile
 
 1. Create a project-local `config/research-corpus.json` using an example as a starting point.
 2. Set disjoint, workspace-relative source folders in `canonical_roots`. You only need the categories your project uses.

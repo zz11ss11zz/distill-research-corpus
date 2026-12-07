@@ -1,4 +1,4 @@
-<h1 align="center">Research Corpus Distillation</h1>
+<h1 align="center">科研资料蒸馏</h1>
 
 <h3 align="center">本地优先的科研资料提取 · 各项目独立维护材料配置</h3>
 
@@ -8,10 +8,10 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/Status-Development%20preview-D99A36" alt="开发预览版" />
+  <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
+  <img src="https://img.shields.io/badge/%E7%8A%B6%E6%80%81-%E5%BC%80%E5%8F%91%E9%A2%84%E8%A7%88-D99A36" alt="开发预览版" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
-  <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="可追溯 JSON 输出" />
+  <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
 
 <p align="center">
@@ -70,7 +70,7 @@
 
 ```sh
 python -m venv .venv
-# Activate the environment using your shell's normal activation command.
+# 使用当前终端的激活命令启用虚拟环境。
 python -m pip install -r requirements.txt
 python scripts/preflight_corpus.py --root examples/battery
 python scripts/run_incremental_distillation.py --root examples/battery
@@ -152,9 +152,9 @@ GitHub Actions 会在 Windows 和 Ubuntu 上运行测试样本及仓库检查。
 
 默认保留源文件；默认生成项目 literature 下的 paper、patent、thesis 分类目录及literature-ledger.xlsx；旧入库适配器保留 CSV、Markdown、JSON 同步能力。已有项目台账、编号与蒸馏源目录优先，登记入库不等于科学核验。详见[文献整理入口](skills/organize-literature/SKILL.md)。
 
-![Literature intake workflow](skills/organize-literature/docs/workflow.svg)
+文献整理流程包括分类、查重、命名和登记。
 
-[Standalone literature organizer](https://github.com/zz11ss11zz/organize-literature) · [Usage guide](skills/organize-literature/README.md)
+[独立文献整理工具](https://github.com/zz11ss11zz/organize-literature) · [使用指南（英文）](skills/organize-literature/README.md)
 
 SI 与正文一起归入 paper/，增加 SI 文件名前缀、保留附件原格式，并在总账中关联正文。
 
