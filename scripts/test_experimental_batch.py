@@ -152,6 +152,9 @@ class BatchTests(unittest.TestCase):
 
     @patch("pdf_semantic_reader.read_paper")
     def test_sofc_measured_quantities_and_dimension_conflicts(self, reader):
+        docs = json.loads((self.output / "documents.json").read_text(encoding="utf-8"))
+        docs[0]["pages"][0]["text"] = "The parent phase persisted after annealing in humid Ar."
+        (self.output / "documents.json").write_text(json.dumps(docs), encoding="utf-8")
         rules = self.manifest["scope"]["evidence_rules"]
         rules.update(extract_reported_full_cell_power=True)
         rules["property_catalog"]["targets"] = {name: {"conditions": []} for name in ("ASR", "thermal_stability")}
@@ -184,8 +187,9 @@ class BatchTests(unittest.TestCase):
                      quantity_relation={"operation": "ratio", "operands": [operands[0], operands[0]]}),
             observed("ASR", "unresolved", "Ω·cm²"),
             observed("ASR", "polarization_resistance", None),
-            observed("thermal_stability", "stability_observation", None, result_kind="qualitative",
-                     value="The parent phase persisted after annealing.", conditions={"gas": "humid Ar"}),
+            dict(observed("thermal_stability", "stability_observation", None, result_kind="qualitative",
+                          value="The parent phase persisted after annealing.", conditions={"gas": "humid Ar"}),
+                 measurement_evidence={"page": 1, "text": "The parent phase persisted after annealing"}),
             observed("thermal_stability", "stability_observation", "Å"),
             observed("thermal_stability", "transition_temperature", "nm"),
         ]

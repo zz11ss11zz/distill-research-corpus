@@ -239,6 +239,7 @@
         },
         "thermal_stability": {
           "measurement_contract": {
+            "required_exposure": "thermal",
             "quantity_ids": ["stability_observation", "performance_change_fraction", "degradation_rate", "transition_temperature", "time_to_endpoint", "cycles_to_endpoint"],
             "numeric_dimensions": {
               "stability_observation": [],

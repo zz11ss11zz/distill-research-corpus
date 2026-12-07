@@ -144,7 +144,8 @@ def classify(reading, doc, targets, scope, *, pdf_path=None):
     protocols = reported_electrode_protocols(preparation_groups["preparation_steps"], doc["pages"])
     merged = {}
     coverage = {c["property"]: c["status"] for c in reading["coverage"]}
-    pages = {page["page"] for page in doc["pages"]}
+    source_pages = {page["page"]: page.get("text", "") for page in doc["pages"]}
+    pages = set(source_pages)
     for source_row in reading["records"]:
         row = bind_reported_electrode_step(dict(source_row), protocols, doc["pages"])
         prop = row["property"]
@@ -154,7 +155,7 @@ def classify(reading, doc, targets, scope, *, pdf_path=None):
         group, scope_reasons = scope_group(row, scope, pages)
         contract = targets[prop].get("measurement_contract")
         if contract and group != "excluded_scope":
-            decision, reasons = quantity_decision(row, contract, pages)
+            decision, reasons = quantity_decision(row, contract, pages, source_pages=source_pages)
             if decision == "excluded_scope" or group == "records":
                 group = decision
             scope_reasons.extend(reasons)

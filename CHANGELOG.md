@@ -4,6 +4,7 @@
 
 - Assign preparation steps to their source-page batch, distinguish test preparation from fabrication, and verify quotes with PDF typography normalization.
 - Preserve specimen descriptions and link reported heat treatments to the matching electrode or assembled cell.
+- Require an attributable thermal exposure for SOFC thermal stability observations.
 
 ## 0.6.9
 
