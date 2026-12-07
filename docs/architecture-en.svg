@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="716" viewBox="0 0 740 716" role="img" aria-labelledby="title">
+<title id="title">Research corpus extraction architecture</title>
+<rect width="740" height="716" fill="white"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#506780"/></marker></defs>
+<g fill="none" stroke="#506780" stroke-width="2" marker-end="url(#arrow)">
+<path d="M182 68 V82 H370 V98"/>
+<path d="M558 68 V82 H370 V98"/>
+<path d="M370 154 V174"/>
+<path d="M370 230 V250"/>
+<path d="M370 306 V360"/>
+<path d="M370 416 V436"/>
+<path d="M370 508 V530"/>
+<path d="M370 586 V607 H182 V628"/>
+<path d="M370 586 V607 H558 V628"/>
+</g>
+<g font-family="Arial, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-anchor="middle" font-size="18" fill="#1d324d">
+<g><rect x="12" y="12" width="340" height="56" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="182" y="46">Documents, tables and datasets</text></g>
+<g><rect x="388" y="12" width="340" height="56" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="558" y="46">Project profile or SOFC preset</text></g>
+<g><rect x="78" y="100" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="133">Inventory and SHA-256 deduplication</text></g>
+<g><rect x="78" y="176" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="209">Extract page text and tables; run OCR as needed</text></g>
+<g><rect x="78" y="252" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="285">Index the corpus and retain page references</text></g>
+<g><rect x="78" y="362" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="395">Read original PDF pages and verify each target property</text></g>
+<g><rect x="78" y="438" width="584" height="70" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="467">Check the specimen, measured quantity and units</text><text x="370" y="491">Link test and preparation conditions</text></g>
+<g><rect x="78" y="532" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="565">experimental_results.json</text></g>
+<g><rect x="12" y="630" width="340" height="72" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="182" y="660">In-scope records</text><text x="182" y="684">Flag missing conditions for review</text></g>
+<g><rect x="388" y="630" width="340" height="72" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="558" y="660">Unresolved or excluded records</text><text x="558" y="684">Retain the reason for each decision</text></g>
+<text x="370" y="339" stroke="white" stroke-width="8" paint-order="stroke" font-size="16">When experimental PDF reading is enabled</text>
+</g></svg>

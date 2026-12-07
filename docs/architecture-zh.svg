@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="740" height="716" viewBox="0 0 740 716" role="img" aria-labelledby="title">
+<title id="title">科研资料提取架构</title>
+<rect width="740" height="716" fill="white"/>
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10Z" fill="#506780"/></marker></defs>
+<g fill="none" stroke="#506780" stroke-width="2" marker-end="url(#arrow)">
+<path d="M182 68 V82 H370 V98"/>
+<path d="M558 68 V82 H370 V98"/>
+<path d="M370 154 V174"/>
+<path d="M370 230 V250"/>
+<path d="M370 306 V360"/>
+<path d="M370 416 V436"/>
+<path d="M370 508 V530"/>
+<path d="M370 586 V607 H182 V628"/>
+<path d="M370 586 V607 H558 V628"/>
+</g>
+<g font-family="Arial, Microsoft YaHei, Noto Sans CJK SC, sans-serif" text-anchor="middle" font-size="18" fill="#1d324d">
+<g><rect x="12" y="12" width="340" height="56" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="182" y="46">科研文档、表格与数据集</text></g>
+<g><rect x="388" y="12" width="340" height="56" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="558" y="46">项目配置或 SOFC 预设</text></g>
+<g><rect x="78" y="100" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="133">建立清单，按 SHA-256 去重</text></g>
+<g><rect x="78" y="176" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="209">提取分页文本与表格，按需运行 OCR</text></g>
+<g><rect x="78" y="252" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="285">建立语料索引，保留原文页码</text></g>
+<g><rect x="78" y="362" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="395">读取原始 PDF 页面，逐项复核目标性质</text></g>
+<g><rect x="78" y="438" width="584" height="70" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="467">核对样品、物理量和单位</text><text x="370" y="491">关联测试条件与制备条件</text></g>
+<g><rect x="78" y="532" width="584" height="54" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="370" y="565">experimental_results.json</text></g>
+<g><rect x="12" y="630" width="340" height="72" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="182" y="660">范围内记录</text><text x="182" y="684">缺少条件时标记待核</text></g>
+<g><rect x="388" y="630" width="340" height="72" rx="7" fill="#f3f6fc" stroke="#7086a7"/><text x="558" y="660">归属待核或已排除</text><text x="558" y="684">保留判定原因</text></g>
+<text x="370" y="339" stroke="white" stroke-width="8" paint-order="stroke" font-size="16">启用实验论文读取时</text>
+</g></svg>

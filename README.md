@@ -40,18 +40,7 @@ Existing sample-specific measurement reviews can link cross-page conditions and 
 
 ## Architecture
 
-```mermaid
-flowchart TD
-    src["Research documents, tables and datasets"] --> index["Inventory and SHA-256 deduplication"]
-    profile["Project profile or SOFC preset"] --> index
-    index --> extract["Extract page text and tables; run OCR when needed"]
-    extract --> corpus["Corpus index and page-linked evidence"]
-    corpus -->|"When experimental PDF reading is enabled"| readpdf["Read original PDF pages and verify each target property"]
-    readpdf --> check["Check specimen, measured quantity and units; link test and preparation conditions"]
-    check --> out["experimental_results.json"]
-    out --> accepted["In scope · missing conditions flagged for review"]
-    out --> review["Unresolved scope or excluded · reasons retained"]
-```
+![Research corpus extraction architecture](docs/architecture-en.svg)
 
 ```text
 Shared core (this repository)
