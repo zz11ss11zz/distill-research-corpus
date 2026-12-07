@@ -174,6 +174,8 @@ python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset so
 
 ### SOFC 阴极预设的 12 项性质
 
+实验 PDF 入口同时提取工艺，在 `experimental_results.json` 的 `preparation_steps` 中逐步记录样品、工艺阶段、方法、原料、条件、物理页码和原文片段。覆盖材料合成（前驱体配比、球磨、煅烧等）、电极制备（制浆、涂覆、烧结等）和电池装配。原文给出顺序时保留顺序，信息不全或原文片段未能匹配时标记待核。工艺步骤单列，不计入性质测量数。
+
 使用 `--preset sofc` 时，每篇论文都会按下表逐项核查。项目可在 `evidence_rules.property_catalog.targets` 中指定性质和比较条件。[查看 SOFC 配置](examples/sofc/config/research-corpus.json)
 
 | 性质 | 提取口径 | 默认比较条件 |

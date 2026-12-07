@@ -101,6 +101,8 @@ The default reader sends the original pages to the service configured for your s
 
 ### The 12 properties in the SOFC cathode preset
 
+The experimental PDF reader also extracts preparation routes into `experimental_results.json` under `preparation_steps`. Each step identifies its specimen, stage, method, reported inputs and conditions, physical page and source passage. Steps cover material synthesis (including precursor ratios, milling and calcination), electrode fabrication (ink, deposition and firing), and cell assembly. The reported order is retained when available. Missing information or an unmatched source passage is flagged for review. Preparation steps are counted separately from property measurements.
+
 With `--preset sofc`, each paper is checked against every property below. Projects define the target quantities and comparison conditions in `evidence_rules.property_catalog.targets`. [SOFC profile](examples/sofc/config/research-corpus.json)
 
 | Property | What is extracted | Default comparison conditions |

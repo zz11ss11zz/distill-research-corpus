@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.9
+
+- Extract page-anchored material synthesis, electrode fabrication and cell assembly steps alongside experimental measurements.
+
 ## 0.6.8 — 2026-12-06
 
 - Check the quantity actually reported, its source and its unit against the target property's measurement contract. Keep auxiliary fit and characterization parameters traceable. Distinguish total and component electrode resistances.

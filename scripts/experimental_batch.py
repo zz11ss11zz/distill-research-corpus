@@ -211,6 +211,29 @@ def classify(reading, doc, targets, scope):
         else:
             merged[key] = (group, row)
     result = {group: [] for group in RESULT_GROUPS}
+    step_index = {}
+    page_text = {p["page"]: p.get("text", "") for p in doc["pages"]}
+    for step in reading.get("preparation_steps", []):
+        if not isinstance(step, dict) or type(step.get("page")) is not int or step["page"] not in pages:
+            raise ValueError("Invalid preparation source page")
+        gaps = step.get("missing_fields", [])
+        if not isinstance(gaps, list) or not all(isinstance(g, str) for g in gaps):
+            raise ValueError("Invalid preparation missing_fields")
+        gaps = list(gaps)
+        for field in ("sample", "method", "quote"):
+            if not isinstance(step.get(field), str) or not known(step[field]):
+                gaps.append(field)
+        if step.get("stage") not in {"material_synthesis", "electrode_fabrication", "cell_assembly"}:
+            gaps.append("stage")
+        if not isinstance(step.get("inputs"), list) or not isinstance(step.get("conditions"), dict):
+            raise ValueError("Preparation requires inputs and conditions")
+        quote = " ".join(str(step.get("quote") or "").split())
+        if not quote or quote not in " ".join((page_text[step["page"]] or "").split()):
+            gaps.append("source_quote")
+        row = dict(step, source_sha256=doc["sha256"], source_id=doc["source_id"], source_path=doc["path"],
+                   missing_fields=sorted(set(gaps)), status="needs_review" if gaps else "machine_extracted")
+        step_index[digest(row)] = row
+    result["preparation_steps"] = list(step_index.values())
     counts = {group: Counter() for group in RESULT_GROUPS}
     for group, row in merged.values():
         result[group].append(row)
@@ -287,11 +310,13 @@ def run_batch(root, output, manifest, force=False):
             cache = output / ".pdf_reading_cache"
             cache.mkdir(exist_ok=True)
             groups = {group: [] for group in RESULT_GROUPS}
+            steps = []
             coverage = []
             reused = 0
             for doc in papers:
                 active = doc["path"]
                 result, hit = read_document(doc, root, cache, recipe, targets, selection, force, reader)
+                steps.extend(result["preparation_steps"])
                 for group in RESULT_GROUPS:
                     groups[group].extend(result[group])
                 coverage.extend(dict(item, source_sha256=doc["sha256"], source_path=active)
@@ -303,7 +328,8 @@ def run_batch(root, output, manifest, force=False):
                            pending_scope_count=len(groups["pending_scope"]), excluded_scope_count=len(groups["excluded_scope"]),
                            by_comparison_status=Counter(row["comparison_status"] for row in rows))
             payload = {**state, "status": "complete", "profile_sha256": scope["profile_sha256"],
-                       "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage}
+                       "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage,
+                       "preparation_steps": steps}
             write_atomic(artifact, payload)
             return payload
         except Exception as exc:
