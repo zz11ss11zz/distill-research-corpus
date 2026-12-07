@@ -40,6 +40,19 @@
 
 ## 架构
 
+```mermaid
+flowchart TD
+    src["科研文档、表格与数据集"] --> index["建立清单，按 SHA-256 去重"]
+    profile["项目配置或 SOFC 预设"] --> index
+    index --> extract["提取分页文本与表格，按需运行 OCR"]
+    extract --> corpus["语料索引与可定位到原文页的证据"]
+    corpus -->|"启用实验论文读取时"| readpdf["读取原始 PDF 页面，逐项复核目标性质"]
+    readpdf --> check["核对样品、物理量和单位，关联测试与制备条件"]
+    check --> out["experimental_results.json"]
+    out --> accepted["范围内记录：缺少条件时标记待核"]
+    out --> review["归属待核或已排除：保留原因"]
+```
+
 ```text
 通用核心（本仓库）
   scripts/                    提取、OCR、验证和缓存保留
