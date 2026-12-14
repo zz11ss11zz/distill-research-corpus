@@ -22,8 +22,22 @@ For a batch of experimental PDFs, run the normal entry point once. Use the reque
 python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
 ~~~
 
-Use one invocation per input folder. The CLI processes up to two papers concurrently by default.
-Set `--workers 5` for five slots or `--workers 1` for serial execution, respecting reader capacity.
+### Codex scheduling
+
+Own concurrency decisions for every batch, including project runs and retries. Do not ask the
+user for a worker count. Inspect the amount of new work, PDF size and complexity, free memory,
+available CPUs, other running work and known reader limits. Choose the budget for this run.
+For a known service cap, shared machine or heavy PDFs, set `DISTILL_WORKER_LIMIT` to your
+chosen positive ceiling in the child process environment only. Respect tighter existing limits.
+Otherwise leave the ceiling to the resource probe. Use one invocation per input folder and
+keep `--workers auto` (the default). Never launch competing writers for one output directory.
+
+The dispatcher computes separate parsing and reading limits. It increases reader concurrency
+after successful reads and reduces it after transport errors, including retried rate limits.
+Check progress and `scheduling` in `experimental_results.json`, including changes and peak
+in-flight work. Reassess the budget on retries. Keep the user's verification mode unchanged.
+Use a numeric `--workers` override only when explicitly requested.
+
 Use `--verification strict` for full two-pass reading. Use `balanced` for selective batch verification
 and `fast` only for screening. Inspect `paper_runs` for cache hits, timing and verification decisions.
 On failure, inspect `failed_sources` and retry with the same profile, output and mode without `--full`.

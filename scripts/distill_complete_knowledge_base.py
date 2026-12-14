@@ -20,7 +20,7 @@ from typing import Any, Iterable, Iterator
 
 from openpyxl import load_workbook
 from pypdf import PdfReader
-from paper_workers import process_jobs, worker_count
+from paper_workers import PaperSchedule, process_jobs, worker_count
 from evidence_audit import build_context_checks, write_atomic
 from measurement_evidence import build_measurements
 from property_candidates import build_property_candidates
@@ -870,7 +870,8 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--output", type=Path, default=Path("outputs/json/knowledge_distillation"))
     parser.add_argument("--inventory-only", action="store_true")
-    parser.add_argument("--workers", type=worker_count, default=1)
+    parser.add_argument("--workers", type=worker_count, default="auto",
+                        help="Automatic scheduling (default) or an explicit positive process limit.")
     parser.add_argument("--full", action="store_true", help="Ignore prior JSON records and re-extract every unique source.")
     parser.add_argument("--refresh-facts", action="store_true", help="Rebuild facts from cached page text without re-reading unchanged PDFs.")
     parser.add_argument("--verified-overlay", type=Path, action="append", default=[], help="Explicit verified fact array (or {facts: [...]}) to preserve/restore; repeatable.")
@@ -964,7 +965,7 @@ def main() -> None:
 
     pdf_jobs = [(io_path(root / source["path"]), source, ocr_by_hash.get(source["sha256"]))
                 for source in unique if source["extension"] == ".pdf" and needs_extraction(source)]
-    pdf_results = process_jobs(extract_pdf, pdf_jobs, min(args.workers, len(pdf_jobs)) or 1,
+    pdf_results = process_jobs(extract_pdf, pdf_jobs, PaperSchedule(args.workers, len(pdf_jobs)),
                                ordered=True, initializer=configure_profile, initargs=(root, args.config))
 
     def document_records() -> Iterator[dict[str, Any]]:

@@ -61,8 +61,8 @@ def main() -> None:
     location.add_argument("--pdf-dir", type=Path, help="Read a folder of PDFs, including subdirectories.")
     parser.add_argument("--output", type=Path, default=Path("outputs/json/knowledge_distillation"))
     parser.add_argument("--full", action="store_true")
-    parser.add_argument("--workers", type=worker_count, default=2,
-                        help="Concurrent papers for extraction and reading (default 2, use 1 for serial).")
+    parser.add_argument("--workers", type=worker_count, default="auto",
+                        help="Automatic scheduling (default) or an explicit positive process limit.")
     parser.add_argument("--verification", choices=("strict", "balanced", "fast"), default="strict",
                         help="Review every batch, only flagged batches, or screen once.")
     parser.add_argument("--refresh-facts", action="store_true")

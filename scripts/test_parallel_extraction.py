@@ -11,6 +11,8 @@ from time import monotonic, sleep
 import unittest
 from unittest.mock import patch
 
+from paper_workers import PaperSchedule, worker_count
+import pdf_semantic_reader
 from pdf_semantic_reader import _run, read_batch, review_flags
 from test_experimental_entry import offline_read, write_sample_pdf
 
@@ -70,7 +72,7 @@ class ParallelEntryTests(unittest.TestCase):
         barrier.touch()
         failure = self.control / "fail-23"
         failure.touch()
-        failed = self.extract(fails=True)
+        failed = self.extract("--workers", "2", fails=True)
         self.assertEqual(failed["failed_sources"], ["23.pdf"])
         self.assertEqual(failed["records"], [])
         self.assertEqual(len(list(self.control.glob("start-*"))), 2)
@@ -91,10 +93,60 @@ class ParallelEntryTests(unittest.TestCase):
         self.assertTrue(all(s["batches"][0]["verify_calls"] == 0 for s in quick["paper_runs"]))
         self.assertTrue(all("single_pass_screening" in r["review_reasons"] for r in quick["records"]))
         balanced = self.extract("--verification", "balanced")
+        self.assertEqual(balanced["scheduling"]["requested"], "auto")
         self.assertEqual(balanced["summary"]["sources_read"], 3)
         for report in balanced["paper_runs"]:
             self.assertEqual(report["batches"][0]["verify_calls"], 1)
             self.assertIn("missing_conditions", report["batches"][0]["review_flags"])
+
+
+    def test_automatic_budget_and_cache(self):
+        self.env["DISTILL_WORKER_LIMIT"] = "1"
+        result = self.extract()
+        self.assertEqual(result["scheduling"]["requested"], "auto")
+        self.assertEqual(result["scheduling"]["peak_in_flight"], 1)
+        self.assertEqual(result["summary"]["sources_read"], 3)
+        self.assertTrue(all(r["batches"][0]["verify_calls"] == 1 for r in result["paper_runs"]))
+        self.env["DISTILL_WORKER_LIMIT"] = "3"
+        resumed = self.extract("--workers", "auto")
+        self.assertEqual(resumed["summary"]["sources_reused"], 3)
+        self.assertEqual(resumed["records"], result["records"])
+        self.assertEqual(resumed["scheduling"]["changes"], [])
+
+
+class ScheduleTests(unittest.TestCase):
+    @patch.dict(os.environ, {"DISTILL_WORKER_LIMIT": "12"})
+    @patch("paper_workers.cpu_slots", return_value=16)
+    @patch("paper_workers.available_memory", return_value=18 << 30)
+    def test_stage_limits_ramp_and_backoff(self, *_):
+        self.assertEqual(PaperSchedule("auto", 100).limit, 12)
+        schedule = PaperSchedule("auto", 100, reading=True)
+        self.assertEqual((schedule.limit, schedule.active), (9, 3))
+        for i in range(1, 4):
+            schedule.observe({"status": "read"}, i, 100)
+        self.assertEqual(schedule.active, 4)
+        schedule.observe({"status": "read", "transport_errors": 1}, 4, 100)
+        self.assertEqual(schedule.active, 2)
+        for i in range(5, 10):
+            schedule.observe({"status": "cached"}, i, 100)
+        self.assertEqual(schedule.active, 2)
+        for i in range(10, 12):
+            schedule.observe({"status": "read"}, i, 100)
+        self.assertEqual(schedule.active, 3)
+        self.assertEqual(PaperSchedule("auto", 0, reading=True).limit, 0)
+        self.assertEqual(PaperSchedule("auto", 1).limit, 1)
+        with self.assertRaises(ValueError):
+            worker_count("0")
+
+    @patch.dict(os.environ, {"DISTILL_WORKER_LIMIT": "8"})
+    @patch("paper_workers.cpu_slots", return_value=4)
+    def test_cpu_memory_and_explicit_override(self, _):
+        with patch("paper_workers.available_memory", return_value=40 << 30):
+            self.assertEqual(PaperSchedule("auto", 100).limit, 4)
+        with patch("paper_workers.available_memory", return_value=0):
+            self.assertEqual(PaperSchedule("auto", 100).limit, 1)
+            self.assertEqual(PaperSchedule("auto", 100, reading=True).limit, 1)
+            self.assertEqual(PaperSchedule(3, 100, reading=True).limit, 3)
 
 
 class ReviewRoutingTests(unittest.TestCase):
@@ -129,10 +181,12 @@ class ReviewRoutingTests(unittest.TestCase):
         ok = subprocess.CompletedProcess([], 0, "result", "")
         with patch("pdf_semantic_reader.sleep"), patch("pdf_semantic_reader.subprocess.run",
                                                        side_effect=[rate_limit, ok, denied]) as run:
+            before = pdf_semantic_reader.transport_errors
             self.assertEqual(_run([], "", None), "result")
             with self.assertRaisesRegex(RuntimeError, "401"):
                 _run([], "", None)
             self.assertEqual(run.call_count, 3)
+            self.assertEqual(pdf_semantic_reader.transport_errors - before, 1)
 
 
 if __name__ == "__main__" and "--adapter" in sys.argv:

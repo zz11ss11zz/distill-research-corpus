@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.1
+
+- Let Codex choose concurrency for each run. Both PDF entry points default to automatic scheduling, with independent parsing and reader budgets and feedback from completed papers.
+- Report reader scheduling decisions and transport errors. Keep explicit worker limits and strict verification compatible. Updated reader code refreshes the semantic cache on first use.
+
 ## 0.7.0
 
 - Process two PDFs concurrently by default. Set `--workers` to control both local parsing and model reading. Results follow inventory order.

@@ -99,13 +99,15 @@ python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --pre
 
 #### Parallel extraction and verification
 
-Run one command per input folder. The default is two papers at a time, with results in inventory order. To process up to five papers concurrently with full verification, run
+**Codex schedules batches automatically.** It assesses new work, PDF complexity, host load and known reader limits. Run once per folder with full verification by default.
 
 ```sh
-python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc --workers 5 --verification strict
+python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc
 ```
 
-`--workers` limits concurrency for local PDF parsing and the subsequent reader stage. Pages within a paper stay in order. Use `1` for serial execution or lower the limit to match your reader's capacity. Both options work with `--root` too. Verification applies only when experimental PDF reading is enabled.
+Both folder and `--root` runs default to `--workers auto`. When run directly, the CLI estimates separate parsing and reading limits from pending work, available CPUs and memory. Codex can lower the budget through the per-run `DISTILL_WORKER_LIMIT` environment variable. Existing commands with an explicit positive worker count retain their fixed limit.
+
+Automatic reading gradually adds slots after successful reads. When a paper finishes or fails with a rate limit, connection error or timeout, the dispatcher halves admission down to one slot. In-flight jobs continue. Cache hits do not trigger increases. Pages stay in order within each paper and results follow inventory order. See `scheduling` in `experimental_results.json` for the initial reader count, ceiling, peak in-flight jobs and adjustment reasons. Verification applies only when experimental PDF reading is enabled.
 
 | Mode | Behavior |
 |---|---|

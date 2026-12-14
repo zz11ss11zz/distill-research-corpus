@@ -170,13 +170,15 @@ python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset so
 
 #### 并行提取与核验
 
-默认同时处理 2 篇论文，按清单顺序汇总。每个文件夹只需启动一次。下面的命令同时处理最多 5 篇，逐批复查原文。
+默认由 **Codex 自主调度**，无需指定并行数。Codex 根据新增论文量、PDF 复杂度、机器负载和已知的阅读服务限制决定本次并发预算。每个文件夹运行一次即可，默认逐批复查原文。
 
 ~~~text
-python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc --workers 5 --verification strict
+python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
 ~~~
 
-`--workers` 控制本地 PDF 解析和后续模型阅读两个阶段的并发上限。每篇内部按页序处理。阅读服务有并发限制时可调低，设为 `1` 即串行。项目入口 `--root` 也支持这两个参数，核验模式仅在启用实验 PDF 阅读时生效。
+文件夹入口和项目入口 `--root` 都默认使用 `--workers auto`。直接在终端运行时，脚本按待处理篇数、可用 CPU 和内存分别估算解析与阅读的并发上限。Codex 可用进程环境变量 `DISTILL_WORKER_LIMIT` 进一步限制本次并发。旧命令显式传入的正整数仍按固定上限执行。
+
+自动模式下，连续成功阅读后逐步增加并发。每篇完成或失败时，若遇到限流、连接中断或超时，后续并发减半，最少保留一个任务。已启动的任务继续执行，缓存命中不触发提速。每篇按页序处理，结果按清单顺序汇总。`experimental_results.json` 的 `scheduling` 记录阅读阶段的初始并发、上限、在途任务峰值和调整原因。核验模式仅在启用实验 PDF 阅读时生效。
 
 | 核验模式 | 行为 |
 |---|---|

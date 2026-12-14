@@ -12,7 +12,7 @@ from time import monotonic
 from tempfile import TemporaryDirectory
 
 from evidence_audit import digest, write_atomic
-from paper_workers import process_jobs, worker_count
+from paper_workers import PaperSchedule, process_jobs, worker_count
 from electrode_preparation import bind_reported_electrode_step, reported_electrode_protocols
 from power_atmosphere import check_power_atmosphere
 from preparation_scope import GROUPS as PREPARATION_GROUPS, classify_steps
@@ -272,6 +272,7 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader, verif
 def process_paper(doc, root, cache, recipe, targets, scope, force, verification):
     import pdf_semantic_reader as reader
     started = monotonic()
+    before = reader.transport_errors
     result = None
     report = {"source_path": doc["path"], "source_sha256": doc["sha256"]}
     try:
@@ -280,10 +281,11 @@ def process_paper(doc, root, cache, recipe, targets, scope, force, verification)
     except Exception as exc:
         report.update(status="failed", error=str(exc), error_type=type(exc).__name__)
     report["seconds"] = round(monotonic() - started, 3)
+    report["transport_errors"] = reader.transport_errors - before
     return result, report
 
 
-def run_batch(root, output, manifest, force=False, *, workers=1, verification="strict"):
+def run_batch(root, output, manifest, force=False, *, workers="auto", verification="strict"):
     """Return the published payload, or raise with a non-complete status on disk."""
     root = Path(root).resolve()
     output = (root / output).resolve()
@@ -321,11 +323,14 @@ def run_batch(root, output, manifest, force=False, *, workers=1, verification="s
             prep = {k: [] for k in PREPARATION_GROUPS}
             coverage = []
             reused = 0
-            concurrency = min(workers, len(papers))
+            schedule = PaperSchedule(workers, len(papers), reading=True)
+            state["scheduling"] = schedule.summary()
             jobs = ((doc, root, cache, recipe, targets, selection, force, verification) for doc in papers)
             results = {}
-            for index, (result, report) in process_jobs(process_paper, jobs, concurrency or 1):
+            for index, (result, report) in process_jobs(process_paper, jobs, schedule):
                 reports[index] = report
+                schedule.observe(report, len(reports), len(papers))
+                state["scheduling"] = schedule.summary()
                 results[index] = result
                 print(f"PDF {len(reports)}/{len(papers)} {report['status']} {report['seconds']}s "
                       f"{papers[index]['source_id']}", flush=True)
@@ -350,7 +355,7 @@ def run_batch(root, output, manifest, force=False, *, workers=1, verification="s
             rows = groups["records"]
             summary = validate({"records": rows, "coverage": coverage}, papers, targets)
             summary.update(record_count=len(rows), sources_reused=reused, sources_read=len(papers)-reused,
-                           workers=concurrency, verification=verification, reading_seconds=round(monotonic() - started, 3),
+                           workers=schedule.peak, verification=verification, reading_seconds=round(monotonic() - started, 3),
                            pending_scope_count=len(groups["pending_scope"]), excluded_scope_count=len(groups["excluded_scope"]),
                            preparation_counts={k: len(v) for k, v in prep.items()},
                            by_comparison_status=Counter(row["comparison_status"] for row in rows))
