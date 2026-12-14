@@ -49,6 +49,23 @@ class PreparationScopeTests(unittest.TestCase):
         self.assertEqual(incomplete["quote"], rows[-1]["quote"])
         self.assertEqual(groups["test_preparation_steps"][0]["stage"], "cell_assembly")
 
+    def test_only_unique_printed_process_modifiers_can_restore_a_shortened_quote(self):
+        quote = "The oxide precursor was prepared by milling in a closed vessel."
+        step = dict(sample="A", stage="material_synthesis", method="Milling", quote=quote, page=1,
+                    inputs=[], conditions={}, missing_fields=["milling type", "duration"])
+        def extract(text):
+            doc = dict(pages=[{"page": 1, "text": text}], sha256="hash", source_id="id", path="raw.pdf")
+            return classify_steps([step], doc, known)["preparation_steps"][0]
+        wet = quote.replace("milling", "wet milling")
+        dry = quote.replace("milling", "dry milling")
+        row = extract(wet)
+        self.assertEqual((row["method"], row["quote"], row["reader_quote"]), ("wet milling", wet, quote))
+        self.assertEqual(row["missing_fields"], ["duration"])
+        for source in (wet + " " + dry, wet.replace("oxide", "alloy"), wet.replace("wet", "not wet")):
+            row = extract(source)
+            self.assertEqual(row["method"], "Milling")
+            self.assertIn("source_quote", row["missing_fields"])
+
     def test_a_quote_on_another_page_remains_pending_verification(self):
         doc = dict(pages=[{"page": 1, "text": "The pellet was characterized."},
                           {"page": 2, "text": "A resin was dried at 75 °C."}],

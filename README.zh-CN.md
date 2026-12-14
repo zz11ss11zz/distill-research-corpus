@@ -1,15 +1,15 @@
 <h1 align="center">科研资料蒸馏</h1>
 
-<h3 align="center">本地优先的科研资料提取 · 各项目独立维护材料配置</h3>
+<h3 align="center">多篇 PDF 并行提取 · 自动调度 · 原文证据可追溯</h3>
 
 <p align="center">
-  将科研文档、表格和数据集转化为可追溯的 JSON，支持增量更新并保留证据历史。
+  v1.0.0 已支持并行提取。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/%E7%8A%B6%E6%80%81-%E5%BC%80%E5%8F%91%E9%A2%84%E8%A7%88-D99A36" alt="开发预览版" />
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.0-22795A" alt="版本 1.0.0" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
   <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
@@ -23,6 +23,7 @@
   <a href="#概述">概述</a> ·
   <a href="#架构">架构</a> ·
   <a href="#快速开始">快速开始</a> ·
+  <a href="#并行提取与核验">并行提取</a> ·
   <a href="#接入自己的项目">项目配置</a> ·
   <a href="#输出与证据边界">证据边界</a> ·
   <a href="#开发与测试">开发与测试</a>
@@ -34,7 +35,7 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**当前为开发预览版。** 当前包版本见 [VERSION](VERSION)。仓库中的电池、合金和 SOFC 示例均使用合成测试数据。机器提取候选不等于已核验的科学测量结果。本仓库不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**[版本 1.0.0](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
 
 若同一篇论文在表格中给值、在方法页给气氛，可通过已有核验记录将两处定位绑到具体样品和性质。样品标识、同一测量的别名和去重方法见[测量证据格式](references/measurement-evidence.md)。使用 SOFC 示例的项目可通过[筛选入口](examples/sofc/references/screening.md)读取原文补核记录，分别统计定量测量和定性结果。
 
@@ -62,13 +63,13 @@
 ## 环境要求
 
 - Python 3.11 或更新版本；持续集成测试覆盖 3.11 和 3.12。
-- `openpyxl` 和 `pypdf`，详见 `requirements.txt`。
+- 通过 `requirements.txt` 安装 `openpyxl`、`pypdf`、`pypdfium2` 和 `Pillow`。
 - `PATH` 中可调用的 `rg`（ripgrep），用于枚举资料文件。隐藏文件和被忽略文件遵循 ripgrep 的默认行为，请使用明确、可见的资料目录。
 - 扫描版 PDF 自动 OCR 需要 Windows PowerShell、Windows OCR 语言支持，以及 `PATH` 中可调用的 Poppler `pdftoppm`。OCR 是可选能力，跨平台测试样本未覆盖实际 OCR 执行。
 
 ## 快速开始
 
-在仓库根目录执行：
+从 [v1.0.0 发布页](https://github.com/zz11ss11zz/distill-research-corpus/releases/tag/v1.0.0) 下载 `distill-research-corpus-v1.0.0.zip`，解压后进入 `distill-research-corpus` 目录。下列示例先建立环境并运行合成样本。正式论文目录默认使用 `--workers auto` 并行提取。
 
 ```sh
 python -m venv .venv
@@ -78,7 +79,7 @@ python scripts/preflight_corpus.py --root examples/battery
 python scripts/run_incremental_distillation.py --root examples/battery
 ```
 
-创建虚拟环境后，先按所用终端的方式激活环境，再执行后续命令。
+激活虚拟环境时，PowerShell 使用 `.\.venv\Scripts\Activate.ps1`，Bash 使用 `source .venv/bin/activate`。
 
 查看 `examples/battery/outputs/json/knowledge_distillation/manifest.json` 和 `evidence_facts.json`。再次运行同一命令即可验证增量复用。生成结果已列入 Git 忽略规则。
 
@@ -88,6 +89,90 @@ python scripts/run_incremental_distillation.py --root examples/battery
 python scripts/run_incremental_distillation.py --root examples/alloy
 python scripts/run_incremental_distillation.py --root examples/sofc
 ```
+
+## 批量读取实验 PDF
+
+**默认已开启跨论文并行提取。** 一次提交整个目录，调度器分别安排 PDF 解析和实验阅读。多篇论文可以同时处理，单篇仍按物理页顺序阅读，最终按清单顺序汇总。只有一篇论文或资源紧张时，并发数可能为 1。
+
+内置阅读器通过已登录的 Codex CLI 将分页文本和页面图像发送到所配置的服务。请确认论文允许这样处理。离线项目可将 `DISTILL_PDF_READER` 指向本地阅读器。将下面的目录换成自己的论文目录。
+
+```powershell
+python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
+```
+
+安装为 Skill 后，也可以直接向 Codex 提出请求。
+
+> 使用 $distill-research-corpus 并行读取 D:\papers 下的 SOFC 阴极论文。自动安排并发，逐批复核，提取 12 项性质和制备工艺，保留样品、条件和原文页码，分开统计定量结果、定性结论及待核原因。
+
+### 并行提取与核验
+
+| 目标 | 在上述命令后追加的参数 |
+|---|---|
+| 自动并行，逐批复核 | 无，默认使用 `--workers auto --verification strict` |
+| 最多同时处理 4 篇，只复核疑点 | `--workers 4 --verification balanced` |
+| 串行排查问题 | `--workers 1` |
+| 仅处理指定论文并隔离输出 | `--pdf-source-list subset.json --output outputs/pilot` |
+
+指定清单时，将 `subset.json` 放在论文目录中，内容为相对路径数组，例如 `["a.pdf", "series/b.pdf"]`。同一输出目录只启动一次命令。运行后查看 `experimental_results.json` 中的 `scheduling.peak_in_flight`，大于 1 表示阅读阶段有多篇论文同时在处理。
+
+文件夹入口和项目入口 `--root` 都默认使用 `--workers auto`。直接在终端运行时，脚本按待处理篇数、可用 CPU 和内存分别估算解析与阅读的并发上限。Codex 可用进程环境变量 `DISTILL_WORKER_LIMIT` 进一步限制本次并发。旧命令显式传入的正整数仍按固定上限执行。
+
+自动模式下，连续成功阅读后逐步增加并发。每篇完成或失败时，若遇到限流、连接中断或超时，后续并发减半，最少保留一个任务。已启动的任务继续执行，缓存命中不触发提速。每篇按页序处理，结果按清单顺序汇总。`experimental_results.json` 的 `scheduling` 记录阅读阶段的初始并发、上限、在途任务峰值和调整原因。核验模式仅在启用实验 PDF 阅读时生效。
+
+| 核验模式 | 行为 |
+|---|---|
+| `strict`（默认） | 每批先提取，再逐项回查原文。 |
+| `balanced` | 首轮读完全部页面。数值存疑、图表、多样品、跨页证据、缺条件或疑似漏提时，内置阅读器复查相关页，按记录返回改动。页面不可读或改动无效时整批复核。未触发复核的内容仍可能漏提。 |
+| `fast` | 仅初读和程序校验，供初筛使用。所有性质记录都保留待核标记。 |
+
+内置阅读器每批最多 12 页。自定义阅读器以一篇为一批。`paper_runs` 记录各篇耗时、缓存命中以及新读批次的初读耗时、复核耗时和触发原因。切换核验模式会分别缓存，调整并发数可复用同模式的结果。
+
+自动调度会在系统支持时重新检查可用内存和处理器负载。体积大、页数多或扫描页多的论文占用更多并发预算。在 `experimental_progress.json` 查看已完成篇数、失败数和并发变化。遇到超时、限流或临时断连会退避重试，最多重试两次。
+
+失败后查看 `failed_sources` 和 `unfinished_sources`。用相同目录、配置和核验模式重跑，省略 `--full`。内置阅读器从已通过检查的页批继续，自定义阅读器按篇恢复。强制刷新会在实验阅读开始前让本次选中的旧缓存失效。上次完整结果另存为 `experimental_results.last_success.json`。交付前核对本次运行状态和结果均为 `complete`，且运行编号一致。
+
+用 `DISTILL_READER_MODEL` 和 `DISTILL_READER_EFFORT` 指定内置阅读器使用的模型和推理强度。自定义阅读器背后的模型或服务默认版本变更时，更新 `DISTILL_READER_REVISION`。升级后首次运行会重新读取实验内容。仅调整并发数可复用缓存。
+
+### 核对提取质量
+
+即使引文确实出现在原文中，也要检查数值、单位、样品、上下界和温度是否对应。查看 `missing_conditions` 和 `review_reasons` 了解待核原因。复杂表格经过两轮阅读仍可能需要核验。`summary.review` 记录实际返回的词元用量和复核改动量。改动条数不能直接当作纠错条数。
+
+```sh
+python scripts/evaluate_extraction.py "D:/papers/outputs/json/knowledge_distillation/experimental_results.json" reference.json
+```
+
+使用独立核验的[参考记录](references/output-contract.md#reference-evaluation)逐条比对，定位未命中、疑似错配和额外结果。只有明确核完全部结果的论文与性质组合才计入精确率。用量完整时，可用 `--rates rates.json` 按自定单价估算费用。
+
+成功后在输入目录下的 `outputs/json/knowledge_distillation/experimental_results.json` 读取结果。每条含样品、性质、结果、测试条件和物理页定位，缺条件的记录保留为 `needs_review`。其他材料体系使用 `--config <项目配置.json>` 提供性质清单。
+
+比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。
+
+### SOFC 阴极预设的 12 项性质
+
+实验 PDF 入口同时提取工艺，在 `experimental_results.json` 的 `preparation_steps` 中逐步记录样品、工艺阶段、方法、原料、条件、物理页码和原文片段。覆盖材料合成（前驱体配比、球磨、煅烧等）、电极制备（制浆、涂覆、烧结等）和电池装配。原文给出顺序时保留顺序，信息不全或原文片段未能匹配时标记待核。工艺步骤单列，不计入性质测量数。
+
+长论文按物理页分批读取，每个步骤由记载该操作的页面登记。测试接线、显微观察前的切片等操作单列在 `test_preparation_steps`。如果原文只给出测试样条的形状或尺寸，该组用 `record_kind=test_specimen_description` 保存试样描述。用途无法确定的步骤保存在 `pending_preparation_steps`。核对引文时允许 PDF 连字、排版空白等差异，仍需匹配同一物理页。
+
+对于测试结果引用的热处理条件，可通过 `preparation_evidence` 回查制备页和结果页。电极层烧结使用 `electrode_firing_*` 字段，整电池装配后的烧结使用 `assembly_firing_*` 字段。同一论文有多种配方或多次烧结时，样品或工序归属不清的关联保留待核。
+
+使用 `--preset sofc` 时，每篇论文都会按下表逐项核查。项目可在 `evidence_rules.property_catalog.targets` 中指定性质和比较条件。[查看 SOFC 配置](examples/sofc/config/research-corpus.json)
+
+| 性质 | 提取口径 | 默认比较条件 |
+|---|---|---|
+| 面积比电阻与极化电阻（ASR、Rp） | 保留整电池、单电极或拟合弧分量的口径；电阻比或变化率须能定位参与比较的两个电阻。 | 温度、气氛、电池构型、归一化口径 |
+| 电导率 | 电导率及其比值，保留作者报告的总电导或电子电导等定义。 | 温度、气氛 |
+| 峰值功率密度 | 完整电池的峰值功率密度及其比值。气氛须能关联到功率测试。 | 温度、功率测试气氛、电池构型 |
+| 氧表面交换系数 | 交换系数及其比值，保留原文的系数定义。 | 温度、气氛 |
+| 氧扩散系数 | 扩散系数及其比值，区分化学扩散和示踪扩散等口径。 | 温度、气氛 |
+| 热膨胀系数（TEC） | 记录系数及其适用温区，包括取平均值的温区。 | 温度区间 |
+| 氧离子电导率 | 仅在原文明确归属于氧离子传导时记录数值及其比值。单独报告的总电导归入电导率。 | 温度、气氛 |
+| 孔隙率与孔隙形貌 | 记录孔隙分数、范围或显微观察到的定性形貌；二维选区结果保留选区范围。 | 材料层、测量或观察方法 |
+| 抗铬性能 | 铬暴露后的实验响应、性能变化率、衰减速率或达到指定终点的时间。 | 温度、时长、气氛、铬源 |
+| 抗 SO₂ 性能 | SO₂ 暴露后的实验响应、性能变化率、衰减速率或达到指定终点的时间。 | 温度、时长、气氛、SO₂ 暴露条件 |
+| 热稳定性 | 能关联到加热、保温、热循环或长期运行的相、微结构或性能变化，包括转变温度、衰减速率、终点时间或循环数。仅有测试后显微形貌、无法确认热暴露归属时保留待核。 | 温度、时长、气氛、负载 |
+| 与 YSZ 的高温兼容性 | 与氧化钇稳定氧化锆接触后的反应或新相、反应层厚度、反应相分数或反应起始温度。 | 温度、时长、接触材料与方式 |
+
+每条实验结果保留材料或试件、测试条件、PDF 物理页码及原文依据。若原文给出对称电池的 Rp 和测试温度，却未说明是否除以二，结果仍保留在 `records`，并以 `comparison_status=needs_review` 标记归一化口径待核。
 
 ## 接入自己的项目
 
@@ -159,64 +244,3 @@ GitHub Actions 会在 Windows 和 Ubuntu 上运行测试样本及仓库检查。
 [独立文献整理工具](https://github.com/zz11ss11zz/organize-literature) · [使用指南（英文）](skills/organize-literature/README.md)
 
 SI 与正文一起归入 paper/，增加 SI 文件名前缀、保留附件原格式，并在总账中关联正文。
-
-## 批量读取实验 PDF
-
-SOFC 示例可直接读取论文目录。默认阅读器通过已登录的 Codex CLI 处理每篇 PDF 的分页文本和渲染图，再逐项复查原文。离线项目可以通过 `DISTILL_PDF_READER` 指定本地阅读程序。
-
-~~~text
-python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
-~~~
-
-#### 并行提取与核验
-
-默认由 **Codex 自主调度**，无需指定并行数。Codex 根据新增论文量、PDF 复杂度、机器负载和已知的阅读服务限制决定本次并发预算。每个文件夹运行一次即可，默认逐批复查原文。
-
-~~~text
-python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
-~~~
-
-文件夹入口和项目入口 `--root` 都默认使用 `--workers auto`。直接在终端运行时，脚本按待处理篇数、可用 CPU 和内存分别估算解析与阅读的并发上限。Codex 可用进程环境变量 `DISTILL_WORKER_LIMIT` 进一步限制本次并发。旧命令显式传入的正整数仍按固定上限执行。
-
-自动模式下，连续成功阅读后逐步增加并发。每篇完成或失败时，若遇到限流、连接中断或超时，后续并发减半，最少保留一个任务。已启动的任务继续执行，缓存命中不触发提速。每篇按页序处理，结果按清单顺序汇总。`experimental_results.json` 的 `scheduling` 记录阅读阶段的初始并发、上限、在途任务峰值和调整原因。核验模式仅在启用实验 PDF 阅读时生效。
-
-| 核验模式 | 行为 |
-|---|---|
-| `strict`（默认） | 每批先提取，再逐项回查原文。 |
-| `balanced` | 首轮读取全部页面。图表、跨页证据、多个样品、工艺、条件缺失、疑似漏提等情况触发该批复查。未触发的批次只读一轮，可能漏掉初读未发现的结果。 |
-| `fast` | 仅初读和程序校验，供初筛使用。所有性质记录都保留待核标记。 |
-
-内置阅读器每批最多 12 页。自定义阅读器以一篇为一批。`paper_runs` 记录各篇耗时、缓存命中以及新读批次的初读耗时、复核耗时和触发原因。切换核验模式会分别缓存，调整并发数可复用同模式的结果。
-
-遇到限流或临时连接故障会退避重试，最多重试两次。失败时查看 `experimental_results.json` 中的 `failed_sources`。修复原因后用相同目录、配置和核验模式重跑，省略 `--full` 即可复用成功篇目。只有整批通过验证后才会发布完整结果。
-
-成功后在输入目录下的 `outputs/json/knowledge_distillation/experimental_results.json` 读取结果。每条含样品、性质、结果、测试条件和物理页定位，缺条件的记录保留为 `needs_review`。其他材料体系使用 `--config <项目配置.json>` 提供性质清单。
-
-比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。
-
-### SOFC 阴极预设的 12 项性质
-
-实验 PDF 入口同时提取工艺，在 `experimental_results.json` 的 `preparation_steps` 中逐步记录样品、工艺阶段、方法、原料、条件、物理页码和原文片段。覆盖材料合成（前驱体配比、球磨、煅烧等）、电极制备（制浆、涂覆、烧结等）和电池装配。原文给出顺序时保留顺序，信息不全或原文片段未能匹配时标记待核。工艺步骤单列，不计入性质测量数。
-
-长论文按物理页分批读取，每个步骤由记载该操作的页面登记。测试接线、显微观察前的切片等操作单列在 `test_preparation_steps`。如果原文只给出测试样条的形状或尺寸，该组用 `record_kind=test_specimen_description` 保存试样描述。用途无法确定的步骤保存在 `pending_preparation_steps`。核对引文时允许 PDF 连字、排版空白等差异，仍需匹配同一物理页。
-
-对于测试结果引用的热处理条件，可通过 `preparation_evidence` 回查制备页和结果页。电极层烧结使用 `electrode_firing_*` 字段，整电池装配后的烧结使用 `assembly_firing_*` 字段。同一论文有多种配方或多次烧结时，样品或工序归属不清的关联保留待核。
-
-使用 `--preset sofc` 时，每篇论文都会按下表逐项核查。项目可在 `evidence_rules.property_catalog.targets` 中指定性质和比较条件。[查看 SOFC 配置](examples/sofc/config/research-corpus.json)
-
-| 性质 | 提取口径 | 默认比较条件 |
-|---|---|---|
-| 面积比电阻与极化电阻（ASR、Rp） | 保留整电池、单电极或拟合弧分量的口径；电阻比或变化率须能定位参与比较的两个电阻。 | 温度、气氛、电池构型、归一化口径 |
-| 电导率 | 电导率及其比值，保留作者报告的总电导或电子电导等定义。 | 温度、气氛 |
-| 峰值功率密度 | 完整电池的峰值功率密度及其比值。气氛须能关联到功率测试。 | 温度、功率测试气氛、电池构型 |
-| 氧表面交换系数 | 交换系数及其比值，保留原文的系数定义。 | 温度、气氛 |
-| 氧扩散系数 | 扩散系数及其比值，区分化学扩散和示踪扩散等口径。 | 温度、气氛 |
-| 热膨胀系数（TEC） | 记录系数及其适用温区，包括取平均值的温区。 | 温度区间 |
-| 氧离子电导率 | 仅在原文明确归属于氧离子传导时记录数值及其比值。单独报告的总电导归入电导率。 | 温度、气氛 |
-| 孔隙率与孔隙形貌 | 记录孔隙分数、范围或显微观察到的定性形貌；二维选区结果保留选区范围。 | 材料层、测量或观察方法 |
-| 抗铬性能 | 铬暴露后的实验响应、性能变化率、衰减速率或达到指定终点的时间。 | 温度、时长、气氛、铬源 |
-| 抗 SO₂ 性能 | SO₂ 暴露后的实验响应、性能变化率、衰减速率或达到指定终点的时间。 | 温度、时长、气氛、SO₂ 暴露条件 |
-| 热稳定性 | 能关联到加热、保温、热循环或长期运行的相、微结构或性能变化，包括转变温度、衰减速率、终点时间或循环数。仅有测试后显微形貌、无法确认热暴露归属时保留待核。 | 温度、时长、气氛、负载 |
-| 与 YSZ 的高温兼容性 | 与氧化钇稳定氧化锆接触后的反应或新相、反应层厚度、反应相分数或反应起始温度。 | 温度、时长、接触材料与方式 |
-
-每条实验结果保留材料或试件、测试条件、PDF 物理页码及原文依据。若原文给出对称电池的 Rp 和测试温度，却未说明是否除以二，结果仍保留在 `records`，并以 `comparison_status=needs_review` 标记归一化口径待核。

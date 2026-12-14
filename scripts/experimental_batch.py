@@ -4,20 +4,25 @@ from __future__ import annotations
 from collections import Counter
 from contextlib import contextmanager
 import hashlib
+from inspect import signature
 import json
 import os
 from pathlib import Path
 import re
+import shutil
 from time import monotonic
 from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 from evidence_audit import digest, write_atomic
+from reader_audit import usage_summary
 from paper_workers import PaperSchedule, process_jobs, worker_count
 from electrode_preparation import bind_reported_electrode_step, reported_electrode_protocols
 from power_atmosphere import check_power_atmosphere
 from preparation_scope import GROUPS as PREPARATION_GROUPS, classify_steps
 from quantity_contract import anchored, quantity_decision, validate_contract
 from validate_source_reading import validate
+from value_grounding import grounding_issues
 
 
 CONDITION_ALIASES = {
@@ -192,7 +197,8 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
                    verification_status="machine_read_from_original_pdf",
                    comparison_status="needs_review" if group != "records" or missing or reasons else "conditions_present")
         # Merge repeat mentions only when every scientific qualifier agrees.
-        ignored = {"page", "evidence", "source_locations", "observation_id", "role_evidence", "measurement_evidence", "quantity_evidence"}
+        ignored = {"page", "evidence", "source_locations", "observation_id", "role_evidence",
+                   "measurement_evidence", "quantity_evidence", "value_evidence"}
         qualifiers = {k: v for k, v in row.items() if k not in ignored}
         relation = row.get("quantity_relation")
         operands = relation.get("operands") if isinstance(relation, dict) else None
@@ -201,9 +207,14 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
                 {k: v for k, v in o.items() if k not in {"page", "text"}} for o in operands]}
         key = digest(qualifiers)
         row["observation_id"] = key
+        # Page-specific evidence quality does not define a different observation.
+        issues = grounding_issues(row, source_pages)
+        if issues:
+            row["review_reasons"] = sorted(set(reasons + issues))
+            row["comparison_status"] = "needs_review"
         locations = list(row["evidence"])
         locations = [loc if isinstance(loc, dict) else {"page": row["page"], "text": loc} for loc in locations]
-        for field in ("role_evidence", "measurement_evidence", "quantity_evidence"):
+        for field in ("role_evidence", "measurement_evidence", "quantity_evidence", "value_evidence"):
             loc = row.get(field)
             if anchored(loc, pages) and loc not in locations:
                 locations.append(loc)
@@ -214,6 +225,10 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
                     locations.append(loc)
         row["evidence"] = locations
         if key in merged:
+            previous = merged[key][1]
+            if issues:
+                previous["comparison_status"] = "needs_review"
+                previous["review_reasons"] = sorted(set(previous["review_reasons"] + issues))
             for loc in locations:
                 if loc not in merged[key][1]["evidence"]:
                     merged[key][1]["evidence"].append(loc)
@@ -244,7 +259,31 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
     return result
 
 
-def read_document(doc, root, cache, recipe, targets, scope, force, reader, verification="strict"):
+def preserve_last_success(output):
+    """Keep the last validated publication separate from a new run's live status."""
+    artifact = output / "experimental_results.json"
+    if not artifact.is_file():
+        return
+    try:
+        previous = json.loads(artifact.read_text(encoding="utf-8"))
+    except (ValueError, UnicodeError):
+        return
+    if isinstance(previous, dict) and previous.get("status") == "complete":
+        write_atomic(output / "experimental_results.last_success.json", previous)
+
+
+def refresh_generations(cache, recipe, papers, force, run_id):
+    """Invalidate the entire requested set atomically, before admitting its first job."""
+    path = cache / "refresh" / (recipe + ".json")
+    generations = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    if force:
+        generations.update({doc["sha256"].lower(): run_id for doc in papers})
+        write_atomic(path, generations)
+    return generations
+
+
+def read_document(doc, root, cache, recipe, targets, scope, force, reader, verification="strict",
+                  generation=None):
     pdf = (root / doc["path"]).resolve()
     if not pdf.is_relative_to(root) or file_hash(pdf) != doc["sha256"].lower():
         raise ValueError(f"Original PDF identity changed: {doc['path']}")
@@ -254,29 +293,37 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader, verif
         try:
             saved = json.loads(path.read_text(encoding="utf-8"))
             reading = saved["reading"]
-            if saved["key"] == key and digest(reading) == saved["reading_sha256"]:
+            if (saved["key"] == key and saved.get("generation") == generation
+                    and digest(reading) == saved["reading_sha256"]):
                 classified = classify(reading, doc, targets, scope, pdf_path=pdf, screening=verification == "fast")
                 return classified, True, []
         except (KeyError, TypeError, ValueError):
             pass  # Re-read an invalid or incomplete cache entry.
+    checkpoint_dir = cache / ("pages-" + digest([key, generation]))
     with TemporaryDirectory(prefix="pdf-reading-", dir=cache) as tmp:
         options = {} if verification == "strict" else {"verification": verification}
+        if not os.environ.get("DISTILL_PDF_READER") and "checkpoint_dir" in signature(reader.read_paper).parameters:
+            options["checkpoint_dir"] = checkpoint_dir
         reading = reader.read_paper(pdf, targets, Path(tmp), scope=scope, **options)
     result = classify(reading, doc, targets, scope, pdf_path=pdf, screening=verification == "fast")
     if file_hash(pdf) != doc["sha256"].lower():
         raise ValueError(f"Original PDF changed during reading: {doc['path']}")
-    write_atomic(path, {"key": key, "reading_sha256": digest(reading), "reading": reading})
+    write_atomic(path, {"key": key, "generation": generation,
+                        "reading_sha256": digest(reading), "reading": reading})
+    if checkpoint_dir.is_dir() and checkpoint_dir.resolve().parent == cache.resolve():
+        shutil.rmtree(checkpoint_dir, ignore_errors=True)
     return result, False, reading.get("reading_batches", [])
 
 
-def process_paper(doc, root, cache, recipe, targets, scope, force, verification):
+def process_paper(doc, root, cache, recipe, targets, scope, force, verification, generation):
     import pdf_semantic_reader as reader
     started = monotonic()
     before = reader.transport_errors
     result = None
-    report = {"source_path": doc["path"], "source_sha256": doc["sha256"]}
+    report = {"source_path": doc["path"], "source_sha256": doc["sha256"], "generation": generation}
     try:
-        result, hit, batches = read_document(doc, root, cache, recipe, targets, scope, force, reader, verification)
+        result, hit, batches = read_document(doc, root, cache, recipe, targets, scope, force,
+                                             reader, verification, generation)
         report.update(status="cached" if hit else "read", batches=batches)
     except Exception as exc:
         report.update(status="failed", error=str(exc), error_type=type(exc).__name__)
@@ -295,11 +342,26 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
     if verification not in {"strict", "balanced", "fast"}:
         raise ValueError("Unknown verification mode")
     started = monotonic()
-    state = {"schema_version": 1, "status": "running", "records": [], "coverage": [],
+    run_id = uuid4().hex
+    state = {"schema_version": 1, "status": "running", "run_id": run_id,
+             "verification": verification, "records": [], "coverage": [],
              "pending_scope": [], "excluded_scope": [], **{k: [] for k in PREPARATION_GROUPS}}
     with exclusive_batch(output):
+        preserve_last_success(output)
         write_atomic(artifact, state)
         reports = {}
+        counts = Counter()
+        total = None
+
+        def progress(status, latest=None):
+            write_atomic(output / "experimental_progress.json", {
+                "run_id": run_id, "status": status, "verification": verification,
+                "total": total, "completed": len(reports), "counts": counts,
+                "elapsed_seconds": round(monotonic() - started, 3), "latest": latest,
+                "scheduling": state.get("scheduling"),
+            })
+
+        progress("running")
         try:
             import pdf_semantic_reader as reader
             scope = manifest["scope"]
@@ -309,29 +371,36 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                 raise ValueError("No target properties in the active catalog")
             documents = json.loads((output / "documents.json").read_text(encoding="utf-8"))
             papers = [doc for doc in documents if doc["category"] == "paper" and Path(doc["path"]).suffix.lower() == ".pdf"]
+            total = len(papers)
             if len({doc["sha256"].lower() for doc in papers}) != len(papers):
                 raise ValueError("Duplicate PDF hash in canonical inventory")
             scripts = Path(__file__).resolve().parent
             versions = [file_hash(scripts / name) for name in (
                 "pdf_semantic_reader.py", "experimental_batch.py", "quantity_contract.py", "power_atmosphere.py",
-                "electrode_preparation.py", "preparation_scope.py", "validate_source_reading.py", "../VERSION")]
+                "electrode_preparation.py", "preparation_scope.py", "validate_source_reading.py",
+                "value_grounding.py", "reader_audit.py", "review_plan.py", "../VERSION")]
             recipe = digest([scope["profile_sha256"], targets, selection, versions, reader.reader_fingerprint(),
                              verification])
             cache = output / ".pdf_reading_cache"
             cache.mkdir(exist_ok=True)
+            generations = refresh_generations(cache, recipe, papers, force, run_id)
             groups = {group: [] for group in RESULT_GROUPS}
             prep = {k: [] for k in PREPARATION_GROUPS}
             coverage = []
             reused = 0
             schedule = PaperSchedule(workers, len(papers), reading=True)
             state["scheduling"] = schedule.summary()
-            jobs = ((doc, root, cache, recipe, targets, selection, force, verification) for doc in papers)
+            progress("running")
+            jobs = ((doc, root, cache, recipe, targets, selection, force, verification,
+                     generations.get(doc["sha256"].lower())) for doc in papers)
             results = {}
             for index, (result, report) in process_jobs(process_paper, jobs, schedule):
                 reports[index] = report
+                counts[report["status"]] += 1
                 schedule.observe(report, len(reports), len(papers))
                 state["scheduling"] = schedule.summary()
                 results[index] = result
+                progress("running", report)
                 print(f"PDF {len(reports)}/{len(papers)} {report['status']} {report['seconds']}s "
                       f"{papers[index]['source_id']}", flush=True)
                 if report["status"] == "failed" and any(reason in report["error"] for reason in
@@ -359,14 +428,19 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                            pending_scope_count=len(groups["pending_scope"]), excluded_scope_count=len(groups["excluded_scope"]),
                            preparation_counts={k: len(v) for k, v in prep.items()},
                            by_comparison_status=Counter(row["comparison_status"] for row in rows))
+            summary["review"] = usage_summary(reports.values())
             payload = {**state, "status": "complete", "profile_sha256": scope["profile_sha256"],
                        "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage,
                        "paper_runs": [reports[i] for i in sorted(reports)], **prep}
             write_atomic(artifact, payload)
+            progress("complete")
             return payload
-        except Exception as exc:
+        except (Exception, KeyboardInterrupt) as exc:
             runs = [reports[i] for i in sorted(reports)]
             failed = [r["source_path"] for r in runs if r["status"] == "failed"]
+            pending = [doc["path"] for i, doc in enumerate(papers) if i not in reports] if total is not None else []
             write_atomic(artifact, {**state, "status": "failed", "source_path": failed[0] if failed else None,
+                                    "unfinished_sources": pending,
                                     "failed_sources": failed, "paper_runs": runs, "error": str(exc)})
+            progress("failed")
             raise

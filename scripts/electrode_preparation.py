@@ -405,8 +405,8 @@ def bind_reported_electrode_step(row, protocols, pages):
     named = re.compile(r"(?<![\w.])" + re.escape(label) + r"(?!\w|\.\d)")
     config = row["conditions"].get("cell", row["conditions"].get("cell_configuration"))
     kind = cell_kind(str(config or ""))
+    stack = symmetric_stack(normal(config)) if isinstance(config, str) else None
     if assignment:
-        stack = symmetric_stack(normal(config)) if isinstance(config, str) else None
         if (kind != "symmetric_cell" or not stack or stack[0] != label or
                 re.search(r"\b(?:versus|vs|reference|control|comparator|compared)\b", config, re.I)):
             return row
@@ -420,8 +420,19 @@ def bind_reported_electrode_step(row, protocols, pages):
     if len(eligible) != 1:
         return row
     step, candidates = eligible[0]
+    step_kind = cell_kind(step["sample"])
+    firing_stack = symmetric_stack(normal(step["sample"]))
+    if firing_stack:
+        # A bare X | electrolyte | X is usable only if both device descriptions
+        # agree, including the electrolyte or its explicitly printed alias.
+        if (not stack or kind != "symmetric_cell" or step_kind == "full_cell"
+                or stack[0] != label or firing_stack[0] != label or not (stack[1] & firing_stack[1])
+                or re.search(r"\b(?:versus|vs|reference|control|comparator|compared|asymmetric)\b",
+                             config + " " + step["sample"], re.I)):
+            return row
+        step_kind = "symmetric_cell"
     if (len(candidates) != 1 or candidates[0]["cell_kind"] != kind or
-            cell_kind(step["sample"]) != kind or
+            step_kind != kind or
             re.search(r"\b(?:control|reference|variant|batch|comparator)\b", step["sample"], re.I) or
             re.search(r"(?i:\b(?:cells?|specimens?|batches|samples?)\s+)(?:[A-Z]\d*|\d+)\b", step["sample"]) or
             not any(isinstance(e, dict) and e.get("page") == step["page"] for e in row["evidence"])):

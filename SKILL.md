@@ -34,13 +34,22 @@ keep `--workers auto` (the default). Never launch competing writers for one outp
 
 The dispatcher computes separate parsing and reading limits. It increases reader concurrency
 after successful reads and reduces it after transport errors, including retried rate limits.
-Check progress and `scheduling` in `experimental_results.json`, including changes and peak
+Check `experimental_progress.json` during a run and final `scheduling` in `experimental_results.json` for changes and peak
 in-flight work. Reassess the budget on retries. Keep the user's verification mode unchanged.
 Use a numeric `--workers` override only when explicitly requested.
 
-Use `--verification strict` for full two-pass reading. Use `balanced` for selective batch verification
-and `fast` only for screening. Inspect `paper_runs` for cache hits, timing and verification decisions.
-On failure, inspect `failed_sources` and retry with the same profile, output and mode without `--full`.
+Keep `--verification strict` as the default. Use `balanced` for selective page review and
+`fast` only for screening. For a subset, use `--pdf-source-list` with a JSON array of
+root-relative paths and a dedicated output. Inspect `paper_runs`, `summary.review` and
+`review_reasons`. A quoted number must match the original value, sample, unit and conditions.
+Treat review edits as changes, never as confirmed corrections. For an independent benchmark,
+run `scripts/evaluate_extraction.py` using the [reference format](references/output-contract.md#reference-evaluation).
+
+On failure, inspect `failed_sources` and `unfinished_sources`. Retry with the same profile,
+reader, output and mode without `--full`. Built-in reading resumes completed page batches.
+Do not deliver `experimental_results.last_success.json` as the current run. Check matching
+run IDs. Update `DISTILL_READER_REVISION` if the underlying service or adapter changes without
+an executable or model setting change.
 
 Use `--pdf-dir <folder> --config <profile.json>` for other catalogs. A configured SOFC project, including a pre-0.6.6 copy of the example, uses its existing `--root <project>` command. Other configured projects can enable `evidence_rules.read_experimental_pdfs` alongside their property catalog. Set it explicitly to false to run only deterministic indexing in project mode. The default reader uses the current Codex CLI login and sends each paper's page images and indexed text to its configured ChatGPT service for extraction and a second source check. To keep processing offline, configure a local reader executable through `DISTILL_PDF_READER`. Select a reader authorized to process the input PDFs.
 
