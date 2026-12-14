@@ -151,6 +151,36 @@ def alternate_pages(pdf_path, numbers):
     return texts
 
 
+def recover_method_modifier(step, sources):
+    """Recover a single omitted process qualifier only with full page support."""
+    quote = step.get("quote")
+    if not isinstance(quote, str) or len(quote.split()) < 6:
+        return step
+    operation = r"\b(?:pressing|milling|grinding|mixing|compaction|coating|sintering|casting|rolling)\b"
+    modifier = r"\b(dry|wet|hot|cold|uniaxial|isostatic|ball|screen|spin|dip|tape)\s+"
+    matches = {}
+    for source in sources:
+        if not source:
+            continue
+        for printed in re.finditer(modifier + "(" + operation + ")", typeset(source, True), re.I):
+            for token in re.finditer(operation, quote, re.I):
+                if token[0] != printed[2]:
+                    continue
+                expanded = quote[:token.start()] + printed[1] + " " + quote[token.start():]
+                if source_quote_matches(expanded, source):
+                    matches[expanded] = (token[0], printed[1])
+    if len(matches) != 1:
+        return step
+    expanded, (action, qualifier) = next(iter(matches.items()))
+    method = step.get("method")
+    updated = dict(step, reader_quote=quote, quote=expanded)
+    if isinstance(method, str) and method.lower().strip() == action.lower():
+        updated.update(reader_method=method, method=qualifier + " " + action,
+                       missing_fields=[k for k in step.get("missing_fields", [])
+                                       if k.lower().replace("_", " ") != action.lower() + " type"])
+    return updated
+
+
 def classify_steps(steps, doc, known, pdf_path=None):
     pages = {p["page"]: p.get("text") or "" for p in doc["pages"]}
     groups = {k: {} for k in GROUPS}
@@ -169,6 +199,14 @@ def classify_steps(steps, doc, known, pdf_path=None):
             raise ValueError("Invalid preparation missing_fields")
         if not isinstance(step.get("inputs"), list) or not isinstance(step.get("conditions"), dict):
             raise ValueError("Preparation requires inputs and conditions")
+        page = step["page"]
+        original_quote = step.get("quote")
+        if (isinstance(original_quote, str) and not checks.get((page, original_quote))
+                and not source_quote_matches(original_quote, alt.get(page))):
+            step = recover_method_modifier(step, [pages[page], alt.get(page)])
+            if step["quote"] != original_quote:
+                checks[page, step["quote"]] = True
+                missing = step.get("missing_fields", [])
         gaps = set(missing)
         for field in ("sample", "method", "quote"):
             if not isinstance(step.get(field), str) or not known(step[field]):

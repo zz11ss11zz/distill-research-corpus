@@ -13,7 +13,9 @@ The default output root is `outputs/json/knowledge_distillation/`.
 | `deduplication.json` | Duplicate paths mapped to one canonical source |
 | `documents.json` | Page text and document-level distilled indexes |
 | `experimental_results.json` | For experimental PDF runs, accepted observations, unresolved or excluded candidates, and per-paper property coverage |
-| `experimental_run_status.json` | Completion or failure of the experimental PDF stage |
+| `experimental_run_status.json` | Completion or failure of the experimental PDF stage. Match the final run ID against the result. |
+| `experimental_progress.json` | Indexing stage, then live per-paper counts and scheduling decisions |
+| `experimental_results.last_success.json` | Previous successful publication when present. Historical only. |
 | `evidence_facts.json` | Page-located machine fact candidates |
 | `datasets.json` | Dataset, archive, code and model profiles |
 | `tabular_data_manifest.json` | CSV/XLSX conversion index and aggregate counts |
@@ -23,6 +25,30 @@ The default output root is `outputs/json/knowledge_distillation/`.
 | `context_checks.json` | Per-fact required-field screening, matched text, unresolved review items and input fingerprints |
 | `measurement_evidence.json` | Reviewed value derivations, sample and condition bindings, and fact IDs awaiting measurement review. See [measurement evidence](measurement-evidence.md). |
 | `conclusion_bindings.json` | Opt-in downstream conclusion references, verification states, context checks and declared conflicts |
+
+## Reference evaluation
+
+Run `python scripts/evaluate_extraction.py experimental_results.json reference.json [--rates rates.json]`.
+Create the reference independently. This synthetic example uses a placeholder SHA-256.
+
+```json
+{
+  "records": [{
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "property": "electrical_conductivity", "sample": "A12", "page": 1,
+    "result_kind": "scalar", "value": 21, "unit": "S/cm",
+    "conditions": {"temperature_C": 640, "atmosphere": "dry air"}
+  }],
+  "exhaustive": [{
+    "source_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "property": "electrical_conductivity"
+  }]
+}
+```
+
+Each reference must supply all fields shown in the example observation. Include any additional required fields such as a bound operator. Matching checks the specified conditions and qualifiers exactly without rounding or unit conversion. Each in-scope result can match one reference. Unmatched indexes are zero-based. Possible mispairs are diagnostic hints and may overlap misses and extras. Precision requires explicitly exhaustive source/property pairs. Recall covers the provided observations. A matched observation can still need review.
+
+For rates use a JSON object with `input`, `cached_input` and `output` prices per million tokens in one currency. The estimate covers completed calls with usage in this invocation only. It excludes failed transport attempts, prior runs and other charges. Missing usage yields no estimate. Throughput and unit cost require a fresh run. Report timing separately from scientific quality.
 
 ## Identity and deduplication
 

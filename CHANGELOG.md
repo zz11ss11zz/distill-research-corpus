@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.0.0
+
+- Parallel PDF extraction is enabled by default. Submit a folder once with `--workers auto`. Each paper stays in page order and the final output follows inventory order.
+- Check printed numeric evidence separately from quote presence. Keep uncertain sample, value, unit, bound and temperature bindings under review. Preserve repeated source locations.
+- Add page-scoped review for the built-in balanced reader, validated page checkpoints, isolated PDF lists, refresh generations, live progress and recovery information.
+- Consider CPU pressure, available memory and paper size when admitting work. Retry transient failures and distinguish HTTP status codes from unrelated numbers.
+- Record requested reader settings, observed usage and draft changes. Add offline one-to-one reference evaluation with optional pricing.
+- Existing profiles remain usable. The first run rebuilds semantic caches. Strict verification stays the default. Project-specific intake, evidence approval and publication remain separate.
+
+## 0.7.1
+
+- Let Codex choose concurrency for each run. Both PDF entry points default to automatic scheduling, with independent parsing and reader budgets and feedback from completed papers.
+- Report reader scheduling decisions and transport errors. Keep explicit worker limits and strict verification compatible. Updated reader code refreshes the semantic cache on first use.
+
+## 0.7.0
+
+- Process two PDFs concurrently by default. Set `--workers` to control both local parsing and model reading. Results follow inventory order.
+- Keep strict two-pass reading as the default. Add risk-based batch review with `--verification balanced` and review-only screening with `--verification fast`.
+- Record paper and batch timings, retry transient reader errors and preserve successful per-paper caches on failure.
+- Existing profiles and result arrays remain compatible. This version refreshes semantic readings and keeps separate caches per mode. Changing the worker count reuses validated readings. Local page-text caches remain compatible.
+
 ## 0.6.10
 
 - Assign preparation steps to their source-page batch, distinguish test preparation from fabrication, and verify quotes with PDF typography normalization.

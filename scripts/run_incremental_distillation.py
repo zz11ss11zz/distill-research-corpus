@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 from evidence_audit import write_atomic
+from paper_workers import worker_count
 
 
 def run(command: list[str], cwd: Path) -> None:
@@ -42,7 +43,8 @@ def folder_profile(source, root, output):
         raise ValueError("The PDF folder needs a profile with a property catalog.")
     # A portable batch uses source PDFs and domain definitions only. Existing
     # masters, review bindings and project registries are outside this input.
-    portable = {key: profile[key] for key in ("schema_version", "keyword_groups", "value_unit_pattern", "formula_pattern")}
+    portable = {key: profile[key] for key in ("schema_version", "value_unit_pattern", "formula_pattern")}
+    portable["keyword_groups"] = profile.get("keyword_groups", {})
     portable.update(material_system=profile.get("material_system"), canonical_roots={"paper": "."},
                     pdf_folder_output=output.relative_to(root).as_posix(),
                     evidence_rules={key: rules[key] for key in ("property_catalog", "experimental_scope", "candidate_status",
@@ -58,8 +60,14 @@ def main() -> None:
     location = parser.add_mutually_exclusive_group()
     location.add_argument("--root", type=Path, default=Path.cwd())
     location.add_argument("--pdf-dir", type=Path, help="Read a folder of PDFs, including subdirectories.")
+    parser.add_argument("--pdf-source-list", type=Path,
+                        help="JSON array of PDF paths relative to the input root, for an isolated PDF output.")
     parser.add_argument("--output", type=Path, default=Path("outputs/json/knowledge_distillation"))
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--workers", type=worker_count, default="auto",
+                        help="Automatic scheduling (default) or an explicit positive process limit.")
+    parser.add_argument("--verification", choices=("strict", "balanced", "fast"), default="strict",
+                        help="Review every batch, only flagged batches, or screen once.")
     parser.add_argument("--refresh-facts", action="store_true")
     parser.add_argument("--skip-ocr", action="store_true")
     parser.add_argument("--ocr-dpi", type=int, default=150)
@@ -103,7 +111,21 @@ def run_pipeline(args, parser, root, output, output_relative):
     if schema_source.exists():
         shutil.copyfile(schema_source, output / "knowledge_base.schema.json")
 
-    distill_command = [python, str(distill), "--root", str(root), "--output", str(output_relative)]
+    distill_command = [python, str(distill), "--root", str(root), "--output", str(output_relative),
+                       "--workers", str(args.workers)]
+    if args.pdf_source_list is not None:
+        from corpus_profile import local_path
+        selection = local_path(root, str(args.pdf_source_list))
+        entries = json.loads(selection.read_text(encoding="utf-8-sig"))
+        if not isinstance(entries, list) or not entries:
+            parser.error("--pdf-source-list requires a nonempty JSON array")
+        # Both indexing passes must process exactly the same selection. Keep
+        # this list out of the extraction profile so other PDFs retain their cache.
+        snapshot = output / "selected_pdfs.json"
+        if selection == snapshot:
+            parser.error("The source list must be separate from the generated selected_pdfs.json")
+        write_atomic(snapshot, entries)
+        distill_command.extend(["--pdf-source-list", snapshot.relative_to(root).as_posix()])
     if args.config:
         config = args.config if args.config.is_absolute() else root / args.config
         distill_command.extend(["--config",str(config)])
@@ -121,7 +143,10 @@ def run_pipeline(args, parser, root, output, output_relative):
     if not isinstance(semantic, bool):
         parser.error("evidence_rules.read_experimental_pdfs must be true or false")
     if semantic:
+        from experimental_batch import preserve_last_success
+        preserve_last_success(output)
         write_atomic(output / "experimental_run_status.json", {"status": "running"})
+        write_atomic(output / "experimental_progress.json", {"status": "running", "stage": "indexing"})
         write_atomic(output / "experimental_results.json",
                      {"schema_version": 1, "status": "running", "records": [], "coverage": []})
     try:
@@ -129,6 +154,9 @@ def run_pipeline(args, parser, root, output, output_relative):
     except (Exception, SystemExit, KeyboardInterrupt) as exc:
         if semantic:
             write_atomic(output / "experimental_run_status.json", {"status": "failed"})
+            progress_path = output / "experimental_progress.json"
+            progress = json.loads(progress_path.read_text(encoding="utf-8"))
+            write_atomic(progress_path, dict(progress, status="failed"))
             state = json.loads((output / "experimental_results.json").read_text(encoding="utf-8"))
             if state.get("status") != "failed":
                 write_atomic(output / "experimental_results.json",
@@ -138,6 +166,9 @@ def run_pipeline(args, parser, root, output, output_relative):
 
 def finish_pipeline(args, root, output, output_relative, distill_command, python, tabular, validator, ocr, semantic):
     run(distill_command, root)
+    # The first pass refreshed the requested inputs. Reconcile OCR and tables
+    # incrementally, without reparsing every unchanged PDF a second time.
+    distill_command = [arg for arg in distill_command if arg not in {"--full", "--refresh-facts"}]
 
     manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
     if args.pdf_dir and manifest["statistics"]["document_records"] == 0:
@@ -178,10 +209,12 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
     if semantic:
         from experimental_batch import run_batch
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-        result = run_batch(root, output, manifest, force=args.full)
+        result = run_batch(root, output, manifest, force=args.full, workers=args.workers,
+                           verification=args.verification)
         manifest["artifacts"]["experimental_results"] = "experimental_results.json"
         write_atomic(output / "manifest.json", manifest)
-        write_atomic(output / "experimental_run_status.json", {"status": "complete", "artifact": "experimental_results.json"})
+        write_atomic(output / "experimental_run_status.json",
+                     {"status": "complete", "artifact": "experimental_results.json", "run_id": result["run_id"]})
         print(json.dumps({"artifact": str(output / "experimental_results.json"), "records": len(result["records"]),
                           "coverage_pairs": len(result["coverage"])}))
 

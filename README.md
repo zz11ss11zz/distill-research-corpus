@@ -1,15 +1,15 @@
 <h1 align="center">Research Corpus Distillation</h1>
 
-<h3 align="center">Local-first Research Extraction · Project-owned Material Profiles</h3>
+<h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  Turn research documents, tables and datasets into traceable JSON with incremental updates and preserved evidence history.
+  v1.0.0 supports parallel extraction across papers. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Status-Development%20preview-D99A36" alt="Development preview" />
+  <img src="https://img.shields.io/badge/Version-1.0.0-22795A" alt="Version 1.0.0" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -23,6 +23,7 @@
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick Start</a> ·
+  <a href="#parallel-extraction-and-verification">Parallel Extraction</a> ·
   <a href="#use-your-own-project">Project Profiles</a> ·
   <a href="#outputs-and-trust-boundary">Evidence</a> ·
   <a href="#development">Development</a>
@@ -34,7 +35,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**Status: development preview.** See [VERSION](VERSION) for the package version. The included battery, alloy and SOFC corpora are synthetic fixtures. Machine candidates are not verified scientific measurements. No research papers, private datasets, credentials, or deployment-specific master pointers are included.
+**[Version 1.0.0](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -62,17 +63,18 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 ## Requirements
 
 - Python 3.11 or newer; the CI matrix targets 3.11 and 3.12.
-- `openpyxl` and `pypdf` (see `requirements.txt`).
+- Install `openpyxl`, `pypdf`, `pypdfium2` and `Pillow` from `requirements.txt`.
 - `rg` (ripgrep) on `PATH`, used to inventory source files. Hidden and ignored files follow ripgrep's default behavior; use explicit, visible corpus folders.
 - For automatic scanned-PDF OCR: Windows PowerShell, Windows OCR language support, and Poppler `pdftoppm` on `PATH`. OCR is optional and not exercised by the cross-platform fixture tests.
 
 ## Quick start
 
-From the repository root:
+Download `distill-research-corpus-v1.0.0.zip` from the [v1.0.0 release](https://github.com/zz11ss11zz/distill-research-corpus/releases/tag/v1.0.0), extract it and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
 
 ```sh
 python -m venv .venv
-# Activate the environment using your shell's normal activation command.
+# PowerShell: .\.venv\Scripts\Activate.ps1
+# Bash: source .venv/bin/activate
 python -m pip install -r requirements.txt
 python scripts/preflight_corpus.py --root examples/battery
 python scripts/run_incremental_distillation.py --root examples/battery
@@ -91,13 +93,58 @@ python scripts/run_incremental_distillation.py --root examples/sofc
 
 ### Extract experimental results from PDFs
 
-For a folder of SOFC cathode papers, run the following command from the skill directory.
+**Parallel extraction is enabled by default.** Submit the whole folder once. Parsing and experimental reading have separate concurrency budgets. Papers can run concurrently while each paper is read in physical page order. Results follow inventory order. A single paper or limited resources may leave only one active worker.
+
+The built-in reader sends indexed text and page images to the service configured for your signed-in Codex CLI. Use it only for papers authorized for that service. For offline work, set `DISTILL_PDF_READER` to a local reader executable. Replace the path below with your PDF folder.
 
 ```sh
 python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc
 ```
 
-The default reader sends the original pages to the service configured for your signed-in Codex CLI. Set `DISTILL_PDF_READER` to a local reader executable for offline use. The command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
+After installing the skill, you can also ask Codex directly.
+
+> Use $distill-research-corpus to read the SOFC cathode papers in /path/to/papers in parallel. Schedule workers automatically, verify every batch, extract all 12 properties and preparation steps, and preserve sample identities, test conditions and page references. Count numeric results, qualitative findings and reasons for review separately.
+
+#### Parallel extraction and verification
+
+| Goal | Options to append to the command above |
+|---|---|
+| Automatic parallelism with full review | None. The defaults are `--workers auto --verification strict`. |
+| Up to four papers at once with selective review | `--workers 4 --verification balanced` |
+| Serial troubleshooting | `--workers 1` |
+| A subset with isolated output | `--pdf-source-list subset.json --output outputs/pilot` |
+
+For a subset, place `subset.json` in the PDF folder with an array of relative paths such as `["a.pdf", "series/b.pdf"]`. Run one command per output directory. In `experimental_results.json`, a `scheduling.peak_in_flight` above 1 confirms that multiple papers were in flight during reading.
+
+Both folder and `--root` runs default to `--workers auto`. When run directly, the CLI estimates separate parsing and reading limits from pending work, available CPUs and memory. Codex can lower the budget through the per-run `DISTILL_WORKER_LIMIT` environment variable. Existing commands with an explicit positive worker count retain their fixed limit.
+
+Automatic reading gradually adds slots after successful reads. When a paper finishes or fails with a rate limit, connection error or timeout, the dispatcher halves admission down to one slot. In-flight jobs continue. Cache hits do not trigger increases. Pages stay in order within each paper and results follow inventory order. See `scheduling` in `experimental_results.json` for the initial reader count, ceiling, peak in-flight jobs and adjustment reasons. Verification applies only when experimental PDF reading is enabled.
+
+| Mode | Behavior |
+|---|---|
+| `strict` (default) | Extract and recheck every batch against the source. |
+| `balanced` | Read every page. The built-in reader revisits flagged pages and returns changes to specific rows. Ambiguous values, missing conditions, visual evidence, multiple samples and possible omissions trigger review. Unreadable pages or invalid edits trigger full batch review. Initial omissions can survive. |
+| `fast` | Screen once with programmatic validation. Every observation remains under review. |
+
+The built-in reader groups up to 12 pages per batch. Custom readers process one whole paper per batch. `paper_runs` reports elapsed time and cache use per paper, plus read time, review time and review triggers for fresh batches. Each verification mode has a separate cache. Changing the worker count reuses validated readings.
+
+The dispatcher rechecks free memory and CPU pressure where supported. Large, long or scan-heavy PDFs consume more of the automatic budget. Follow `experimental_progress.json` for completed papers, failures and changes in concurrency. Timeouts, transient disconnects and rate limits allow up to two retries with backoff.
+
+On failure inspect `failed_sources` and `unfinished_sources`. Repeat the same command without `--full`. The built-in reader resumes validated page batches, while custom readers resume at paper boundaries. A forced refresh invalidates pre-refresh readings for the requested papers before reading begins. The previous complete output is kept separately in `experimental_results.last_success.json`. Use only matching, complete run and result files.
+
+Set `DISTILL_READER_MODEL` and `DISTILL_READER_EFFORT` to pin built-in reader settings. Update `DISTILL_READER_REVISION` when changing an adapter's backing model or an unpinned service default. The first run after upgrading refreshes semantic readings. Changing only the worker limit preserves the cache.
+
+#### Check extraction quality
+
+A printed quote alone cannot certify the numeric value. Check `missing_conditions` and `review_reasons` for unresolved sample, value, unit, bound or temperature evidence. Complex tables can still require review after both passes. `summary.review` records observed token counts and draft changes. Edits alone do not establish accuracy.
+
+```sh
+python scripts/evaluate_extraction.py "/path/to/papers/outputs/json/knowledge_distillation/experimental_results.json" reference.json
+```
+
+Use an independently reviewed [reference file](references/output-contract.md#reference-evaluation). The report lists unmatched rows, possible mispairings and unexpected results. Only explicitly exhaustive source/property pairs contribute to precision. Pass `--rates rates.json` for a cost estimate when token usage is available.
+
+The extraction command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
 
 ### The 12 properties in the SOFC cathode preset
 

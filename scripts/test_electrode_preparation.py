@@ -75,6 +75,14 @@ class ElectrodePreparationTests(unittest.TestCase):
         self.assertNotIn("electrode_firing_duration_h", original["conditions"])
         self.assertEqual(linked["preparation_evidence"]["method"]["page"], 2)
         self.assertEqual(linked["preparation_evidence"]["applies_to"]["page"], 6)
+        stack = "Bi0.1MnO3 | ZrO2 (QZ) | Bi0.1MnO3, symmetric cell"
+        result = record(cell=stack)
+        for middle in ("QZ", "ZrO2", "YSZ", "GDC"):
+            bare = dict(step, sample=f"Bi0.1MnO3 | {middle} | Bi0.1MnO3")
+            candidates = reported_electrode_protocols([bare], pages)
+            updated = bind_reported_electrode_step(result, candidates, pages)
+            self.assertEqual("electrode_firing_temperature_C" in updated["conditions"], middle in {"QZ", "ZrO2"})
+            self.assertIs(original, bind_reported_electrode_step(original, candidates, pages))
         for row, candidates in [
             (record("Bi0.15MnO3"), steps), (record(cell="full cell"), steps),
             (original, steps+steps),
