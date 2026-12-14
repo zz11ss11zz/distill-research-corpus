@@ -15,7 +15,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from run_incremental_distillation import main
 
 
-def write_sample_pdf(path):
+def write_sample_pdf(path, value=28):
     writer = PdfWriter()
     page = writer.add_blank_page(width=600, height=800)
     font = DictionaryObject({
@@ -29,7 +29,7 @@ def write_sample_pdf(path):
         "LaFeO3 powder was prepared by solid-state reaction.",
         "The LaFeO3 electrode was screen printed.",
         "The specimen was sectioned for microscopy.",
-        "Table 1. Electrical conductivity: 28 S/cm at 640 C.",
+        f"Table 1. Electrical conductivity: {value} S/cm at 640 C.",
         "The pellet was prepared and characterized using four-point contacts.",
         "The manuscript describes the geometry of the specimen and the probe arrangement.",
         "The authors give no testing atmosphere for this measurement.",

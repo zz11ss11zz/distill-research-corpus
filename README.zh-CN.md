@@ -168,6 +168,26 @@ SOFC 示例可直接读取论文目录。默认阅读器通过已登录的 Codex
 python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
 ~~~
 
+#### 并行提取与核验
+
+默认同时处理 2 篇论文，按清单顺序汇总。每个文件夹只需启动一次。下面的命令同时处理最多 5 篇，逐批复查原文。
+
+~~~text
+python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc --workers 5 --verification strict
+~~~
+
+`--workers` 控制本地 PDF 解析和后续模型阅读两个阶段的并发上限。每篇内部按页序处理。阅读服务有并发限制时可调低，设为 `1` 即串行。项目入口 `--root` 也支持这两个参数，核验模式仅在启用实验 PDF 阅读时生效。
+
+| 核验模式 | 行为 |
+|---|---|
+| `strict`（默认） | 每批先提取，再逐项回查原文。 |
+| `balanced` | 首轮读取全部页面。图表、跨页证据、多个样品、工艺、条件缺失、疑似漏提等情况触发该批复查。未触发的批次只读一轮，可能漏掉初读未发现的结果。 |
+| `fast` | 仅初读和程序校验，供初筛使用。所有性质记录都保留待核标记。 |
+
+内置阅读器每批最多 12 页。自定义阅读器以一篇为一批。`paper_runs` 记录各篇耗时、缓存命中以及新读批次的初读耗时、复核耗时和触发原因。切换核验模式会分别缓存，调整并发数可复用同模式的结果。
+
+遇到限流或临时连接故障会退避重试，最多重试两次。失败时查看 `experimental_results.json` 中的 `failed_sources`。修复原因后用相同目录、配置和核验模式重跑，省略 `--full` 即可复用成功篇目。只有整批通过验证后才会发布完整结果。
+
 成功后在输入目录下的 `outputs/json/knowledge_distillation/experimental_results.json` 读取结果。每条含样品、性质、结果、测试条件和物理页定位，缺条件的记录保留为 `needs_review`。其他材料体系使用 `--config <项目配置.json>` 提供性质清单。
 
 比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。

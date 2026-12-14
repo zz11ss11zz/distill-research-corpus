@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.7.0
+
+- Process two PDFs concurrently by default. Set `--workers` to control both local parsing and model reading. Results follow inventory order.
+- Keep strict two-pass reading as the default. Add risk-based batch review with `--verification balanced` and review-only screening with `--verification fast`.
+- Record paper and batch timings, retry transient reader errors and preserve successful per-paper caches on failure.
+- Existing profiles and result arrays remain compatible. This version refreshes semantic readings and keeps separate caches per mode. Changing the worker count reuses validated readings. Local page-text caches remain compatible.
+
 ## 0.6.10
 
 - Assign preparation steps to their source-page batch, distinguish test preparation from fabrication, and verify quotes with PDF typography normalization.

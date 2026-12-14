@@ -20,6 +20,7 @@ from typing import Any, Iterable, Iterator
 
 from openpyxl import load_workbook
 from pypdf import PdfReader
+from paper_workers import process_jobs, worker_count
 from evidence_audit import build_context_checks, write_atomic
 from measurement_evidence import build_measurements
 from property_candidates import build_property_candidates
@@ -869,6 +870,7 @@ def main() -> None:
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--output", type=Path, default=Path("outputs/json/knowledge_distillation"))
     parser.add_argument("--inventory-only", action="store_true")
+    parser.add_argument("--workers", type=worker_count, default=1)
     parser.add_argument("--full", action="store_true", help="Ignore prior JSON records and re-extract every unique source.")
     parser.add_argument("--refresh-facts", action="store_true", help="Rebuild facts from cached page text without re-reading unchanged PDFs.")
     parser.add_argument("--verified-overlay", type=Path, action="append", default=[], help="Explicit verified fact array (or {facts: [...]}) to preserve/restore; repeatable.")
@@ -955,6 +957,16 @@ def main() -> None:
     preservation_counts: Counter = Counter()
     pending_facts: Path | None = None
 
+    def needs_extraction(source):
+        cached = cached_documents.get(source["sha256"])
+        return (not cached or (source["sha256"] in ocr_by_hash and
+                cached.get("extraction", {}).get("text_coverage_status", "").startswith("ocr")))
+
+    pdf_jobs = [(io_path(root / source["path"]), source, ocr_by_hash.get(source["sha256"]))
+                for source in unique if source["extension"] == ".pdf" and needs_extraction(source)]
+    pdf_results = process_jobs(extract_pdf, pdf_jobs, min(args.workers, len(pdf_jobs)) or 1,
+                               ordered=True, initializer=configure_profile, initargs=(root, args.config))
+
     def document_records() -> Iterator[dict[str, Any]]:
         nonlocal document_count, fact_count, unreadable_documents, document_reused, document_extracted
         nonlocal fact_sources_refreshed, fact_sources_reused
@@ -969,12 +981,7 @@ def main() -> None:
                 if extension not in DOC_EXTENSIONS or source["category"] == "dataset" and extension not in {".pdf", ".md", ".txt"}:
                     continue
                 cached = cached_documents.get(source["sha256"])
-                needs_ocr_refresh = bool(
-                    cached
-                    and source["sha256"] in ocr_by_hash
-                    and cached.get("extraction", {}).get("text_coverage_status", "").startswith("ocr")
-                )
-                if cached and not needs_ocr_refresh:
+                if not needs_extraction(source):
                     record = dict(cached)
                     record.update({
                         "source_id": source["source_id"],
@@ -994,7 +1001,9 @@ def main() -> None:
                 else:
                     path = io_path(root / Path(source["path"]))
                     if extension == ".pdf":
-                        record, facts = extract_pdf(path, source, ocr_by_hash.get(source["sha256"]))
+                        _, (record, facts) = next(pdf_results)
+                        if record["sha256"] != source["sha256"]:
+                            raise RuntimeError("PDF extraction order mismatch")
                     else:
                         record, facts = extract_text_document(path, source)
                     document_extracted += 1
@@ -1021,6 +1030,7 @@ def main() -> None:
     try:
         write_json_array_atomic(documents_path, document_records())
     finally:
+        pdf_results.close()
         if pending_facts is not None:
             pending_facts.unlink(missing_ok=True)
     if dispositions_path:

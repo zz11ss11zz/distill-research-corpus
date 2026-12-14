@@ -22,6 +22,12 @@ For a batch of experimental PDFs, run the normal entry point once. Use the reque
 python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
 ~~~
 
+Use one invocation per input folder. The CLI processes up to two papers concurrently by default.
+Set `--workers 5` for five slots or `--workers 1` for serial execution, respecting reader capacity.
+Use `--verification strict` for full two-pass reading. Use `balanced` for selective batch verification
+and `fast` only for screening. Inspect `paper_runs` for cache hits, timing and verification decisions.
+On failure, inspect `failed_sources` and retry with the same profile, output and mode without `--full`.
+
 Use `--pdf-dir <folder> --config <profile.json>` for other catalogs. A configured SOFC project, including a pre-0.6.6 copy of the example, uses its existing `--root <project>` command. Other configured projects can enable `evidence_rules.read_experimental_pdfs` alongside their property catalog. Set it explicitly to false to run only deterministic indexing in project mode. The default reader uses the current Codex CLI login and sends each paper's page images and indexed text to its configured ChatGPT service for extraction and a second source check. To keep processing offline, configure a local reader executable through `DISTILL_PDF_READER`. Select a reader authorized to process the input PDFs.
 
 Deliver `outputs/json/knowledge_distillation/experimental_results.json` after the command succeeds and the run and artifact both show `complete`. It contains records and a coverage decision per PDF and catalog property. A row with insufficient conditions stays in the file with `comparison_status=needs_review` and named gaps. `conditions_present` describes available fields; the measurements are machine-read. The deterministic exports, including `reported_sofc_measurements.json`, are intermediate diagnostics. No hand-prepared answer JSON is required. A failed reader exits nonzero; a retry can reuse previously validated individual PDFs.

@@ -8,6 +8,7 @@ import subprocess
 import sys
 from pathlib import Path
 from evidence_audit import write_atomic
+from paper_workers import worker_count
 
 
 def run(command: list[str], cwd: Path) -> None:
@@ -60,6 +61,10 @@ def main() -> None:
     location.add_argument("--pdf-dir", type=Path, help="Read a folder of PDFs, including subdirectories.")
     parser.add_argument("--output", type=Path, default=Path("outputs/json/knowledge_distillation"))
     parser.add_argument("--full", action="store_true")
+    parser.add_argument("--workers", type=worker_count, default=2,
+                        help="Concurrent papers for extraction and reading (default 2, use 1 for serial).")
+    parser.add_argument("--verification", choices=("strict", "balanced", "fast"), default="strict",
+                        help="Review every batch, only flagged batches, or screen once.")
     parser.add_argument("--refresh-facts", action="store_true")
     parser.add_argument("--skip-ocr", action="store_true")
     parser.add_argument("--ocr-dpi", type=int, default=150)
@@ -103,7 +108,8 @@ def run_pipeline(args, parser, root, output, output_relative):
     if schema_source.exists():
         shutil.copyfile(schema_source, output / "knowledge_base.schema.json")
 
-    distill_command = [python, str(distill), "--root", str(root), "--output", str(output_relative)]
+    distill_command = [python, str(distill), "--root", str(root), "--output", str(output_relative),
+                       "--workers", str(args.workers)]
     if args.config:
         config = args.config if args.config.is_absolute() else root / args.config
         distill_command.extend(["--config",str(config)])
@@ -178,7 +184,8 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
     if semantic:
         from experimental_batch import run_batch
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
-        result = run_batch(root, output, manifest, force=args.full)
+        result = run_batch(root, output, manifest, force=args.full, workers=args.workers,
+                           verification=args.verification)
         manifest["artifacts"]["experimental_results"] = "experimental_results.json"
         write_atomic(output / "manifest.json", manifest)
         write_atomic(output / "experimental_run_status.json", {"status": "complete", "artifact": "experimental_results.json"})

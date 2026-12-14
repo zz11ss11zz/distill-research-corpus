@@ -1,4 +1,5 @@
 """Read one original PDF with a configured source reader. No prior corpus output is input."""
+from copy import deepcopy
 import hashlib
 import json
 import os
@@ -7,6 +8,8 @@ import re
 import shutil
 import subprocess
 import tempfile
+from time import monotonic, sleep
+from random import uniform
 
 from validate_source_reading import validate
 from electrode_preparation import apply_preparations, electrode_preparations
@@ -214,6 +217,20 @@ def reader_fingerprint():
 
 
 def _run(command, prompt, directory):
+    for attempt in range(3):
+        try:
+            return _run_once(command, prompt, directory)
+        except TransientReaderError:
+            if attempt == 2:
+                raise
+            sleep(2 ** (attempt + 1) + uniform(0, 1))
+
+
+class TransientReaderError(RuntimeError):
+    """A short-lived transport or rate-limit failure."""
+
+
+def _run_once(command, prompt, directory):
     try:
         completed = subprocess.run(command, cwd=directory, input=prompt, encoding="utf-8",
                                    errors="replace", capture_output=True, timeout=900, check=False)
@@ -223,11 +240,13 @@ def _run(command, prompt, directory):
         # stdout may contain the complete article. Report a diagnostic, not the transcript.
         category = "process failure"
         diagnostic = (completed.stderr or "").lower()
-        for term in ("not logged in", "unauthorized", "401", "403", "429", "disconnected", "connection", "unknown feature", "unrecognized"):
+        transient = ("429", "rate limit", "disconnected", "connection reset", "502", "503", "504")
+        for term in ("not logged in", "unauthorized", "401", "403", "unknown feature", "unrecognized", *transient):
             if term in diagnostic:
                 category = term
                 break
-        raise RuntimeError(f"PDF reader exited {completed.returncode} ({category})")
+        error = TransientReaderError if category in transient else RuntimeError
+        raise error(f"PDF reader exited {completed.returncode} ({category})")
     return completed.stdout
 
 
@@ -246,6 +265,7 @@ def _codex_batch(directory, images, text_pages, targets, start, stop, candidates
     if not binary:
         raise RuntimeError("Codex executable unavailable. Configure a local executable in DISTILL_PDF_READER.")
     output = directory / f"{'review' if draft is not None else 'reading'}-{start}.json"
+    output.unlink(missing_ok=True)
     command = [binary, "-a", "never", "exec", "--ignore-user-config",
                "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
                "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
@@ -288,7 +308,92 @@ def _codex_batch(directory, images, text_pages, targets, start, stop, candidates
     return _parse(output.read_text(encoding="utf-8-sig"))
 
 
-def _read_visual(pdf_path, targets, directory, scope_config):
+def review_flags(result, text_pages, targets, scope, sha, first, last):
+    """Use the same admission checks as publication, plus independent page cues."""
+    from experimental_batch import classify
+    from preparation_scope import source_quote_matches
+
+    doc = {"pages": text_pages, "category": "paper", "sha256": sha, "source_id": sha, "path": "source.pdf"}
+    screened = classify(deepcopy(result), doc, targets, scope)
+    flags = set()
+    pages = {p["page"]: p["text"] for p in text_pages if first <= p["page"] <= last}
+    text = "\n".join(pages.values())
+    if any(len(t.strip()) < 80 for t in pages.values()) or re.search(
+            r"\b(?:fig(?:ure)?\.?|table)\s*\d|[图表]\s*\d", text, re.I):
+        flags.add("visual_evidence")
+    if screened["pending_scope"] or screened["excluded_scope"]:
+        flags.add("attribution")
+    if result.get("preparation_steps"):
+        flags.add("preparation")
+    for entry in result["coverage"]:
+        pattern = targets[entry["property"]].get("match")
+        if entry["status"] in {"unresolved", "figure_only"}:
+            flags.add("uncertain_coverage")
+        if entry["status"] == "not_reported" and (not pattern or re.search(pattern, text, re.I)):
+            flags.add("possible_omission")
+    if len({r["sample"] for r in screened["records"]}) > 1:
+        flags.add("multiple_samples")
+    seen = set()
+    for row in screened["records"]:
+        if row["comparison_status"] != "conditions_present":
+            flags.add("missing_conditions")
+        if row["property"] in seen or row["result_kind"] != "scalar" or row.get("evidence_type") != "direct_measurement":
+            flags.add("complex_measurement")
+        seen.add(row["property"])
+        for loc in row["evidence"]:
+            if loc["page"] != row["page"] or not source_quote_matches(loc["text"], pages.get(row["page"])):
+                flags.add("cross_page_or_unmatched")
+    return sorted(flags)
+
+
+def read_batch(read, text_pages, targets, scope, sha, first, last, candidates, preparations,
+               verification, *, visual):
+    """Keep a complete first pass. Select the second pass at physical batch boundaries."""
+    count = len(text_pages)
+    def finalize(result):
+        if visual:
+            select_batch_pages(result, first, last, count)
+        apply_method_links(result, candidates, count)
+        apply_preparations(result, preparations, count)
+        return _checked(result, sha, targets, count, first, last)
+
+    started = monotonic()
+    try:
+        draft = read(None)
+    except ValueError as exc:
+        if verification == "fast":
+            raise
+        draft = {"format_issue": str(exc), "instruction": "Rebuild the draft from the original source."}
+    timing = {"first_page": first, "last_page": last, "read_seconds": round(monotonic() - started, 3),
+              "verify_seconds": 0, "verify_calls": 0, "review_flags": []}
+    if verification == "fast":
+        return finalize(draft), timing
+    if verification == "balanced":
+        try:
+            candidate = finalize(deepcopy(draft))
+            flags = review_flags(candidate, text_pages, targets, scope, sha, first, last)
+            if not flags:
+                return candidate, timing
+            timing["review_flags"] = flags
+        except (KeyError, TypeError, ValueError, AttributeError):
+            timing["review_flags"] = ["invalid_draft"]
+    started = monotonic()
+    result = None
+    for attempt in range(2 if visual else 1):
+        try:
+            timing["verify_calls"] += 1
+            result = read(draft)
+            checked = finalize(result)
+            timing["verify_seconds"] = round(monotonic() - started, 3)
+            return checked, timing
+        except (KeyError, TypeError, ValueError) as exc:
+            if attempt or not visual:
+                raise
+            draft = {"rejected_review": result, "format_issue": str(exc),
+                     "instruction": "Return a complete corrected reading using this same paper only."}
+
+
+def _read_visual(pdf_path, targets, directory, scope_config, verification, sha):
     try:
         import pypdfium2 as pdfium
         from PIL import Image  # noqa: F401 - required for the PDFium bitmap adapter
@@ -325,26 +430,8 @@ def _read_visual(pdf_path, targets, directory, scope_config):
                 finally:
                     page.close()
             args = (directory, images, text_pages, targets, first + 1, last, candidates, preparations, scope_config)
-            try:
-                draft = _codex_batch(*args)
-            except ValueError as exc:
-                draft = {"format_issue": str(exc), "instruction": "Rebuild the draft from the attached source."}
-            result = None
-            for attempt in range(2):
-                try:
-                    result = _codex_batch(*args, draft)
-                    select_batch_pages(result, first + 1, last, len(pdf))
-                    apply_method_links(result, candidates, len(pdf))
-                    apply_preparations(result, preparations, len(pdf))
-                    _checked(result, hashlib.sha256(pdf_path.read_bytes()).hexdigest().upper(),
-                             targets, len(pdf), first + 1, last)
-                    break
-                except (KeyError, TypeError, ValueError) as exc:
-                    if attempt:
-                        raise
-                    draft = {"rejected_review": result, "format_issue": str(exc),
-                             "instruction": "Return a complete corrected reading using this same paper only."}
-            yield result, first + 1, last, len(pdf)
+            yield read_batch(lambda draft: _codex_batch(*args, draft), text_pages, targets, scope_config,
+                             sha, first + 1, last, candidates, preparations, verification, visual=True)
             for image in images:
                 image.unlink()
 
@@ -391,7 +478,7 @@ def _checked(result, sha, targets, page_count, first, last):
     return result
 
 
-def read_paper(pdf_path, targets, workdir, *, scope=None):
+def read_paper(pdf_path, targets, workdir, *, scope=None, verification="strict"):
     """Read, check and return one PDF's records and exhaustive property coverage."""
     pdf_path = Path(pdf_path).resolve(strict=True)
     sha = hashlib.sha256(pdf_path.read_bytes()).hexdigest().upper()
@@ -416,19 +503,22 @@ def read_paper(pdf_path, targets, workdir, *, scope=None):
             request = {"pdf_path": str(source), "source_sha256": sha, "targets": targets,
                        "experimental_scope": scope or {}, "method_candidates": candidates, "preparation_candidates": preparations,
                        "phase": "read", "instructions": INSTRUCTIONS}
-            draft = _parse(_run([binary], json.dumps(request, ensure_ascii=False), directory))
-            request.update(phase="verify", unverified_draft=draft)
-            request["instructions"] += (" Independently re-read all catalog items against the original PDF. "
-                                        "Correct omissions, mispaired samples and unsupported data. Return "
-                                        "the complete corrected object.")
-            result = _parse(_run([binary], json.dumps(request, ensure_ascii=False), directory))
-            apply_method_links(result, candidates, count)
-            apply_preparations(result, preparations, count)
-            return _checked(result, sha, targets, count, 1, count)
-        results, coverage, steps = [], {}, []
+            def read_local(draft):
+                if draft is not None:
+                    request.update(phase="verify", unverified_draft=draft)
+                    request["instructions"] += (" Independently re-read all catalog items against the original PDF. "
+                                                "Correct omissions, mispaired samples and unsupported data. Return "
+                                                "the complete corrected object.")
+                return _parse(_run([binary], json.dumps(request, ensure_ascii=False), directory))
+
+            result, timing = read_batch(read_local, page_text, targets, scope or {}, sha, 1, count,
+                                        candidates, preparations, verification, visual=False)
+            result["reading_batches"] = [timing]
+            return result
+        results, coverage, steps, batches = [], {}, [], []
         rank = {"not_reported": 0, "figure_only": 1, "unresolved": 2, "reported": 3}
-        for result, first, last, count in _read_visual(pdf_path, targets, directory, scope or {}):
-            checked = _checked(result, sha, targets, count, first, last)
+        for checked, timing in _read_visual(pdf_path, targets, directory, scope or {}, verification, sha):
+            batches.append(timing)
             results.extend(checked["records"])
             steps.extend(checked.get("preparation_steps", []))
             for row in checked["coverage"]:
@@ -437,4 +527,5 @@ def read_paper(pdf_path, targets, workdir, *, scope=None):
                     coverage[prop] = row
         if not coverage:
             raise ValueError("No PDF pages were read")
-        return {"records": results, "coverage": list(coverage.values()), "preparation_steps": steps}
+        return {"records": results, "coverage": list(coverage.values()), "preparation_steps": steps,
+                "reading_batches": batches}

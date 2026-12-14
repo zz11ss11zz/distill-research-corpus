@@ -97,6 +97,26 @@ For a folder of SOFC cathode papers, run the following command from the skill di
 python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc
 ```
 
+#### Parallel extraction and verification
+
+Run one command per input folder. The default is two papers at a time, with results in inventory order. To process up to five papers concurrently with full verification, run
+
+```sh
+python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc --workers 5 --verification strict
+```
+
+`--workers` limits concurrency for local PDF parsing and the subsequent reader stage. Pages within a paper stay in order. Use `1` for serial execution or lower the limit to match your reader's capacity. Both options work with `--root` too. Verification applies only when experimental PDF reading is enabled.
+
+| Mode | Behavior |
+|---|---|
+| `strict` (default) | Extract and recheck every batch against the source. |
+| `balanced` | Read all pages once. Recheck batches flagged for figures, tables, cross-page evidence, multiple samples, preparation, missing conditions or possible omissions. Unflagged batches can retain first-pass omissions. |
+| `fast` | Screen once with programmatic validation. Every observation remains under review. |
+
+The built-in reader groups up to 12 pages per batch. Custom readers process one whole paper per batch. `paper_runs` reports elapsed time and cache use per paper, plus read time, review time and review triggers for fresh batches. Each verification mode has a separate cache. Changing the worker count reuses validated readings.
+
+The reader retries rate limits and transient connection errors up to twice with backoff. On failure, inspect `failed_sources` in `experimental_results.json`. Fix the cause and rerun with the same folder, profile and mode, omitting `--full` to reuse successful papers. The complete result is published only after validation.
+
 The default reader sends the original pages to the service configured for your signed-in Codex CLI. Set `DISTILL_PDF_READER` to a local reader executable for offline use. The command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
 
 ### The 12 properties in the SOFC cathode preset
