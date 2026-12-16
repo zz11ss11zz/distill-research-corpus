@@ -33,6 +33,21 @@ class PropertyTests(unittest.TestCase):
         self.assertEqual(obs["time_and_exposure"][0]["protocol"]["elapsed_time_h"],7.1)
         self.assertEqual(len(obs["pending"]),1)
 
+    def test_cited_database_value_cannot_replace_author_measurement(self):
+        primary = dict(sample="A", source_sha256="paper", property="oxygen_diffusion_coefficient",
+                       measured_quantity="oxygen_diffusion_coefficient", scope_decision="in_scope",
+                       evidence_type="derived_from_measured_data", unit="cm²/s", result_kind="scalar",
+                       conditions=dict(temperature_C=650, quantity_basis="Dchem"),
+                       evidence=[dict(page=1, text="Dchem")], value=9e-5, observation_id="experiment")
+        compiled = dict(primary, value=1.75e-4, observation_id="compilation",
+                        provenance=dict(data_role="literature_experiment_with_explicit_original_reference"))
+        out = inventory(dict(run_id="a", coverage=[], records=[compiled, primary], preparation_steps=[]))
+        self.assertEqual([p["value"] for p in out["observations"]["points"]], [9e-5])
+        self.assertEqual(len(out["excluded_nonprimary"]), 1)
+        self.assertFalse(original_observation(dict(primary, source_type="secondary database")))
+        self.assertFalse(original_observation(dict(primary, data_role="literature_compilation_training_value")))
+        self.assertTrue(original_observation(dict(primary, origin="author_measurement")))
+
     def test_unit_carrier_and_vacancy(self):
         self.assertTrue(valid_units("oxygen_vacancy_concentration","vacancy_number_density","cm⁻³"))
         self.assertFalse(valid_units("oxygen_vacancy_concentration","vacancy_number_density","1"))

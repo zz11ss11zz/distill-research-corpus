@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.3
+
+Add a ZIP entry point for composition-named SOFC papers and a local ASR adapter.
+It infers author columns, sample definitions, panel bounds, tick transforms and
+filled legend symbols. It exports evidence, alternative reports and review items
+separately. The adapter uses optional vision dependencies and a completed strict
+PDF batch. No migration or cache reset is required for existing PDF projects.
+The automatic ASR output uses its own schema version 1. The reviewed plan format,
+property catalog and manifest are unchanged. Reject secondary-source provenance
+even when an original reference is present.
+
 ## 1.0.2
 
 Extend primary-point extraction to all configured measurements. The SOFC preset now covers

@@ -14,7 +14,35 @@ Use this shared engine for document text, OCR, table conversion, hashes, increme
 3. Read [references/project-profile.md](references/project-profile.md) only when creating or changing a profile. Agree on scientifically meaningful fields and conditions; regex matches remain candidates.
 4. For requested PDF classification, naming, deduplication or library registration, use [organize-literature](skills/organize-literature/SKILL.md). It is optional for already prepared corpora and can also run independently. Finish authorized intake before extraction. Do not move unrelated inbox files to clear a check. Run the project's intake preflight when it has stronger requirements.
 
+## Experimental evidence priority
+
+Extract the study's own experimental data first from the original paper and its
+authorized supporting information, including author source tables and figure data.
+Check the provenance of each series or row, even in the authors' supplements.
+Use secondary databases and literature compilations only for supplementary
+context and cross-checking. Keep their values and locators separate as compiled
+evidence. Never use them to fill a missing original point or override primary data.
+
+When sources disagree, recheck the sample, property, units and test conditions
+against the original tables, figure markers, axes and legends. Preserve both
+readings and locators. Flag unresolved conflicts or unavailable primary evidence
+for review. A numerical match alone cannot justify changing a temperature.
+
 ## Run
+
+For a ZIP of SOFC papers named by target composition, use the [automatic ASR adapter](references/automatic-asr.md)
+with the optional vision dependencies. Check which root PDFs are authorized before invoking the strict reader.
+Keep supplements local. Use a new run directory and pass only the original archive and output path.
+
+~~~text
+python scripts/run_sofc_archive.py --archive papers.zip --output run
+python scripts/discover_asr.py --root run --validate-only
+~~~
+
+Report the distinct points in `asr_points.json` by acquisition, the review queue and any unsupported inputs.
+Archive runs infer their own plot and worksheet settings. Do not ask for a plan, choose temperatures or
+use prior observations during discovery. Use the reviewed workflow below for unsupported sources or
+a separate adjudication. Automatic results remain machine candidates.
 
 For a batch of experimental PDFs, run the normal entry point once. Use the requested project's property catalog. For SOFC cathodes in a bare directory:
 
@@ -90,7 +118,7 @@ For defects, transport, structure, stability and author supplements follow the
 tables and SI pages before reporting gaps. Keep δ, vacancy fraction and number density
 distinct. Separate Dchem, D*, kchem, k*, total, electronic and ionic conductivity.
 Verify axis side, gas step, load and specimen. Preserve time origins and gas-switch states.
-Deliver the reviewed plan and original properties output. Use `measurement_series.json` with the reviewed plan for original ASR/Rp series.
+Deliver the reviewed plan and original properties output. Use `measurement_series.json` with the reviewed plan for adjudicated ASR/Rp series. Keep automatic results separate.
 Use `experimental_results.json` as the underlying evidence. Preserve distinct protocols,
 replicates and reported temperatures, including off-grid points. Validate returned markers
 against the panel and legend. Flag missed or obscured symbols even when no candidate was

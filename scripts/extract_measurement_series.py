@@ -275,10 +275,15 @@ def original_observation(row):
                  "extrapolated", "model_prediction", "fit_sample", "graph_estimate"}
     forbidden.update({"predicted","prediction","fitted_line","curve_sample","calculated",
                       "simulation","simulated","literature_database","arrhenius_standardized"})
+    forbidden.update({"secondary_database", "secondary_source", "literature_compilation",
+                      "literature_compilation_training_value", "secondary_literature_compilation",
+                      "standardized_literature_compilation", "secondary_collection_data",
+                      "literature_experiment_with_explicit_original_reference"})
+    sources = (row, row.get("conditions"), row.get("provenance"))
     return not any(str(src.get(k,"")).strip().casefold().replace(" ","_") in forbidden
-                   for src in (row, row.get("conditions") or {})
+                   for src in sources if isinstance(src, dict)
                    for k in ("data_status", "acquisition", "temperature_method", "value_origin",
-                             "source_type", "point_origin", "derivation"))
+                             "source_type", "point_origin", "derivation", "data_role", "origin"))
 
 
 def series_points(config, source, records):

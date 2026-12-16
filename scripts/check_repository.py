@@ -19,12 +19,14 @@ def main():
         if not any(p in {".git", ".venv", "outputs", "__pycache__"} for p in path.relative_to(ROOT).parts):
             ast.parse(path.read_text(encoding="utf-8"))
     for path in ROOT.rglob("SKILL.md"):
+        if ".venv" in path.relative_to(ROOT).parts:
+            continue
         text=path.read_text(encoding="utf-8")
         metadata=yaml.safe_load(text.split("---",2)[1])
         assert re.fullmatch(r"[a-z0-9-]{1,64}",metadata["name"]),path
         assert isinstance(metadata["description"],str) and metadata["description"].strip(),path
     for path in ROOT.rglob("*.md"):
-        if ".git" in path.parts:
+        if any(p in {".git", ".venv"} for p in path.relative_to(ROOT).parts):
             continue
         for target in re.findall(r"\[[^\]]*\]\(([^)]+)\)",path.read_text(encoding="utf-8")):
             if "://" in target or target.startswith("#"):

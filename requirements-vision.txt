@@ -1,0 +1,6 @@
+-r requirements.txt
+pypdfium2>=5,<6
+numpy>=1.26,<3
+rapidocr_onnxruntime==1.4.4
+opencv-python==4.11.0.86
+onnxruntime>=1.17,<2
