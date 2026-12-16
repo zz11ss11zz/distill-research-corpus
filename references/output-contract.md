@@ -15,6 +15,10 @@ The default output root is `outputs/json/knowledge_distillation/`.
 | `experimental_results.json` | For experimental PDF runs, accepted observations, unresolved or excluded candidates, and per-paper property coverage |
 | `experimental_run_status.json` | Completion or failure of the experimental PDF stage. Match the final run ID against the result. |
 | `experimental_progress.json` | Indexing stage, then live per-paper counts and scheduling decisions |
+| `measurement_inventory.json` | Base run ID, numeric measurements with single temperatures, other temperature scopes, excluded_asr for flagged secondary or unverified ASR candidates, and figure or supplement gaps. |
+| `observations` in the inventory | Primary scalar points, bounds, qualitative results, components, protocol links and unresolved quantities. |
+| `original_properties.json` | Reviewed [multi-property extraction](original-properties.md), scan inventories, source hashes and calibrated traces. |
+| `measurement_series.json` | Schema 2. Observed points only. Estimates keep marker positions and both axis uncertainties. Intervals and unresolved marks stay outside points. See [temperature series](temperature-series.md). |
 | `experimental_results.last_success.json` | Previous successful publication when present. Historical only. |
 | `evidence_facts.json` | Page-located machine fact candidates |
 | `datasets.json` | Dataset, archive, code and model profiles |

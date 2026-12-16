@@ -1,6 +1,6 @@
 ---
 name: distill-research-corpus
-description: Incrementally extract local research documents, tables and datasets into deduplicated, page-traceable JSON using a project-owned material profile. Use for corpus extraction, OCR and refresh; use the bundled organize-literature subskill for literature organization and intake and project skills for domain-specific evidence acceptance.
+description: Extract original experimental measurements and discrete points from papers, figures, author data and SI. Use for ASR, oxygen vacancies, diffusion, surface exchange, conductivity, structure, stability and other configured properties with traceable sample conditions.
 ---
 
 # Research corpus extraction core
@@ -70,6 +70,34 @@ The profile fingerprint invalidates candidate caches when extraction configurati
 Windows OCR is available through the bundled orchestrator. Unsupported or unreadable sources remain explicit failures; `--skip-ocr` is only appropriate for an accepted incomplete text scope. Table conversion retains cells and archive profiling retains structural metadata, not a claim of semantic understanding.
 
 ## Evidence and delivery
+
+For all experimental properties, inspect `measurement_inventory.json`
+after a successful batch. Treat a reported property as open until every relevant test series
+has been checked. Review sample, measurement definition, protocol, printed values, original
+figure panels and locally authorized author tables. Check markers visually and record their
+axes, labels and uncertainty before applying the [temperature-series workflow](references/temperature-series.md).
+Run the offline companion and its validation mode. Keep alternative readings, fitted components
+and out-of-range points separate. Report original and recovered point counts plus unresolved
+items. A missing or ambiguous point may never be populated from a fitted line.
+All numerical sweeps are point-only. Use explicit experimental pairs or visible discrete markers, including
+the author's coordinates for the exact plotted series. Do not supply a temperature list,
+pick x locations, sample a curve, fill a gap, or force an estimated temperature to a setpoint.
+Read both coordinates after locating markers. Report horizontal and vertical reading uncertainty
+separately. Keep ranges, ambiguous marks and inconsistent evidence outside the point list.
+
+For defects, transport, structure, stability and author supplements follow the
+[original property workflow](references/original-properties.md). Scan authorized sheets,
+tables and SI pages before reporting gaps. Keep δ, vacancy fraction and number density
+distinct. Separate Dchem, D*, kchem, k*, total, electronic and ionic conductivity.
+Verify axis side, gas step, load and specimen. Preserve time origins and gas-switch states.
+Deliver the reviewed plan and original properties output. Use `measurement_series.json` with the reviewed plan for original ASR/Rp series.
+Use `experimental_results.json` as the underlying evidence. Preserve distinct protocols,
+replicates and reported temperatures, including off-grid points. Validate returned markers
+against the panel and legend. Flag missed or obscured symbols even when no candidate was
+detected. A completed reader run alone does not establish that the figure was digitized.
+Keep database conversions, standardized values, interpolation and extrapolation outside
+the original point set. Compare with past rankings only when requested. Never target
+their values or treat an apparent temperature match as proof of the same protocol.
 
 Inspect `preparation_steps` alongside the measured properties. Preserve specimen identity, chronological order when known, precursor and processing details, and page evidence for each synthesis, electrode fabrication or assembly step. Review named missing fields before using a route to compare specimens.
 

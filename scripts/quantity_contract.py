@@ -17,6 +17,8 @@ OHM = r"(?:[pnumkMG]?Ω)"
 TIME = r"(?:[mun]?s|sec|h|min)"
 TEMP = r"(?:K|°C)"
 UNIT_PATTERNS = {
+    "number_density": r"(?:(?:vacancies|sites|ions)?/?(?:cm|m)-3|(?:vacancies|sites|ions|1)/(?:cm|m)3)",
+    "molar_concentration": r"(?:[mun]?mol(?:/(?:cm3|m3|L)|(?:cm|m)-3|L-1))",
     "resistance_area": rf"(?:{OHM}{LENGTH}2|{LENGTH}2{OHM})",
     "resistance": OHM,
     "conductivity": rf"(?:[pnumkM]?S(?:/{LENGTH}|{LENGTH}-1)|{OHM}-1{LENGTH}-1|1/{OHM}{LENGTH})",

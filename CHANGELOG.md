@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.2
+
+Extend primary-point extraction to all configured measurements. The SOFC preset now covers
+17 properties. Add reviewed supplemental columns, trace-specific axes, time series,
+event and preparation links, and separate queues for nonprimary and ambiguous records.
+
+This release includes the 1.0.1 ASR/Rp changes below. Existing project profiles keep
+their configured targets. The first run refreshes the semantic reader cache. Previous
+results remain readable, but a replay cannot recover text for properties skipped in
+an earlier run. Recalibrate any plot plans that used fixed temperatures or search
+windows. The observed-point export uses schema 2. The manifest schema stays at 1.0.0.
+
+## 1.0.1
+
+- Extract original ASR/Rp data from reported measurements and discrete markers. Preserve reading uncertainties and keep ambiguous marks separate.
+
 ## 1.0.0
 
 - Parallel PDF extraction is enabled by default. Submit a folder once with `--workers auto`. Each paper stays in page order and the final output follows inventory order.

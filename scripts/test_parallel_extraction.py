@@ -80,7 +80,7 @@ class ParallelEntryTests(unittest.TestCase):
         failure.unlink()
         resumed = self.extract("--workers", "1")
         self.assertEqual(resumed["summary"]["sources_reused"], 2)
-        self.assertEqual(resumed["summary"]["coverage_pairs"], 36)
+        self.assertEqual(resumed["summary"]["coverage_pairs"], 3 * 17)
         self.assertEqual([r["value"] for r in resumed["records"]], [21, 22, 23])
         for row in resumed["records"]:
             digest = hashlib.sha256((self.root / row["source_path"]).read_bytes()).hexdigest()
