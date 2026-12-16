@@ -3,13 +3,13 @@
 <h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  v1.0.3 discovers ASR source columns and measured plot markers in SOFC paper archives. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
+  v1.0.4 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Version-1.0.3-22795A" alt="Version 1.0.3" />
+  <img src="https://img.shields.io/badge/Version-1.0.4-22795A" alt="Version 1.0.4" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -35,7 +35,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**[Version 1.0.3](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
+**[Version 1.0.4](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -69,9 +69,9 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
-For [automatic SOFC ASR recovery](references/automatic-asr.md) install `requirements-vision.txt` and run `python scripts/run_sofc_archive.py --archive papers.zip --output run`. Root PDFs are sent to the configured reader by default. The supplemental data stay local.
+For [automatic SOFC property recovery](references/automatic-properties.md) install `requirements-vision.txt` and run `python scripts/run_sofc_archive.py --archive papers.zip --output run`. Root PDFs are sent to the configured reader by default. The supplemental data stay local.
 
-Extract `distill-research-corpus-v1.0.3.zip` and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
+Extract `distill-research-corpus-v1.0.4.zip` and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
 
 ```sh
 python -m venv .venv

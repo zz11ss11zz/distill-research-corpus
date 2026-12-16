@@ -30,16 +30,19 @@ for review. A numerical match alone cannot justify changing a temperature.
 
 ## Run
 
-For a ZIP of SOFC papers named by target composition, use the [automatic ASR adapter](references/automatic-asr.md)
+For a ZIP of SOFC papers named by target composition, use the [automatic property adapter](references/automatic-properties.md)
 with the optional vision dependencies. Check which root PDFs are authorized before invoking the strict reader.
 Keep supplements local. Use a new run directory and pass only the original archive and output path.
 
 ~~~text
 python scripts/run_sofc_archive.py --archive papers.zip --output run
-python scripts/discover_asr.py --root run --validate-only
+python scripts/run_sofc_archive.py --archive papers.zip --output run --validate-only
 ~~~
 
-Report the distinct points in `asr_points.json` by acquisition, the review queue and any unsupported inputs.
+Report the recovered series by property, source and condition in `property_points.json`.
+Check every paper-property coverage row, review conflicts, unsupported sources and ambiguous marks.
+Consult `asr_points.json` for the [baseline ASR workflow](references/automatic-asr.md).
+Never sum these overlapping outputs. Keep author fits and exposure series separate from baseline points.
 Archive runs infer their own plot and worksheet settings. Do not ask for a plan, choose temperatures or
 use prior observations during discovery. Use the reviewed workflow below for unsupported sources or
 a separate adjudication. Automatic results remain machine candidates.

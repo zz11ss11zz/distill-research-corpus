@@ -3,13 +3,13 @@
 <h3 align="center">多篇 PDF 并行提取 · 自动调度 · 原文证据可追溯</h3>
 
 <p align="center">
-  v1.0.3 支持从 SOFC 论文 ZIP 自动识别 ASR 源表列和图中实测标记。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
+  v1.0.4 支持从 SOFC 论文和补充材料自动提取 ASR、δ、Dchem、kchem、电导率等性质，按来源和条件核对测点。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.3-22795A" alt="版本 1.0.3" />
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.4-22795A" alt="版本 1.0.4" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
   <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
@@ -35,7 +35,7 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**[版本 1.0.3](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**[版本 1.0.4](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
 
 若同一篇论文在表格中给值、在方法页给气氛，可通过已有核验记录将两处定位绑到具体样品和性质。样品标识、同一测量的别名和去重方法见[测量证据格式](references/measurement-evidence.md)。使用 SOFC 示例的项目可通过[筛选入口](examples/sofc/references/screening.md)读取原文补核记录，分别统计定量测量和定性结果。
 
@@ -69,9 +69,9 @@
 
 ## 快速开始
 
-**自动提取 SOFC 原始 ASR 测点**。适用于 ZIP 根目录以目标配方命名的论文。安装 `requirements-vision.txt` 后，运行 `python scripts/run_sofc_archive.py --archive papers.zip --output run`。默认双轮读取会向已配置的服务发送主论文，补充材料仅在本地处理。查看 [支持范围与复核步骤](references/automatic-asr.md)。
+**自动提取 SOFC 原始实验性质**。适用于 ZIP 根目录以目标配方命名的论文。安装 `requirements-vision.txt` 后，运行 `python scripts/run_sofc_archive.py --archive papers.zip --output run`。默认双轮读取会向已配置的服务发送主论文，补充材料仅在本地处理。查看 [支持范围与复核步骤](references/automatic-properties.md)。
 
-解压 `distill-research-corpus-v1.0.3.zip` 后进入 `distill-research-corpus` 目录。下列示例先建立环境并运行合成样本。正式论文目录默认使用 `--workers auto` 并行提取。
+解压 `distill-research-corpus-v1.0.4.zip` 后进入 `distill-research-corpus` 目录。下列示例先建立环境并运行合成样本。正式论文目录默认使用 `--workers auto` 并行提取。
 
 ```sh
 python -m venv .venv

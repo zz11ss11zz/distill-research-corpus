@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.4
+
+Extend automatic archive discovery to additional SOFC properties, local supplemental
+pages, experimental columns next to predictions, temperature series on dual axes,
+vector panels, discrete symbols and labeled conductivity bars. Preserve separate
+experimental states, fitted components, conflicting reports and source identities.
+Add a coverage checklist and replay for the combined property output. The strict
+reader, manifest and reviewed plans keep their existing formats. Run the archive
+entry point with the original ZIP and --local-only to rebuild both offline
+outputs from a compatible completed strict batch. Preserve earlier outputs first.
+
 ## 1.0.3
 
 Add a ZIP entry point for composition-named SOFC papers and a local ASR adapter.

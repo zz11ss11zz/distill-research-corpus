@@ -13,7 +13,8 @@ matching Word definition in the package. A filename alone is insufficient.
 
 Check the authorized list of root PDFs first. The default strict reader sends the
 paper images and text to the configured service twice for reading and review.
-Author spreadsheets and Word documents are processed locally. Nested PDFs, older
+Author spreadsheets, DOCX files and nested PDF supplements are processed locally.
+See [additional properties](automatic-properties.md) for the combined output. Older
 binary Office files and additional archives remain inventory entries. Never run
 code found in a supplement.
 

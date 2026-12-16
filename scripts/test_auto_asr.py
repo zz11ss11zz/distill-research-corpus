@@ -34,8 +34,10 @@ class TestArchive(unittest.TestCase):
         self.assertEqual(stage(self.src, self.out), 1)
         entries = json.loads((self.out / "archive.json").read_text())["entries"]
         self.assertEqual(
-            [e["status"] for e in entries], ["staged", "alias", "inventory_only", "inventory_only"]
+            [e["status"] for e in entries], ["staged", "alias", "staged", "inventory_only"]
         )
+        self.assertTrue(entries[2]["path"].endswith(".pdf.bin"))
+        self.assertEqual(json.loads((self.out/"papers.json").read_text()), [entries[0]["path"]])
         docs = [dict(sha256=entries[0]["sha256"], pages=[dict(text=TEXT)])]
         samples, miss = sample_index(self.out, docs, entries)
         self.assertFalse(miss)

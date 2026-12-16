@@ -1,6 +1,7 @@
 """One-command SOFC archive processing. Keep supplementary files local."""
 
 import argparse
+import importlib.util
 from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
@@ -46,7 +47,7 @@ def stage(archive, root):
             role = "paper" if len(path.parts) == 1 and suffix == ".pdf" else "supplement"
             item = dict(member=m.filename, size=m.file_size, role=role)
             entries.append(item)
-            if suffix not in (".pdf", ".xlsx", ".docx") or (suffix == ".pdf" and role != "paper"):
+            if suffix not in (".pdf", ".xlsx", ".docx"):
                 item["status"] = "inventory_only"
                 continue
             if m.file_size > 256 * 1024**2:
@@ -54,6 +55,8 @@ def stage(archive, root):
             data = z.read(m)
             key = sha256(data).hexdigest()
             name = ("papers/" if role == "paper" else "tables/") + key + suffix
+            if suffix == ".pdf" and role != "paper":
+                name += ".bin"  # Local SI scan only. Never send these to the PDF reader.
             item.update(path=name, sha256=key)
             dst = root / name
             if not dst.resolve().is_relative_to(root) or dst.is_symlink():
@@ -93,11 +96,27 @@ def main():
         action="store_true",
         help="Rebuild points from an existing complete strict run, without a reader call",
     )
+    parser.add_argument(
+        "--validate-only", action="store_true", help="Replay both offline outputs from a completed run"
+    )
     args = parser.parse_args()
+    if not importlib.util.find_spec("rapidocr_onnxruntime"):
+        env = SCRIPTS.parent / ".venv"
+        python = env / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+        if python.is_file() and Path(sys.prefix).resolve() != env.resolve():
+            subprocess.run([str(python), "-E", "-s", "-B", __file__, *sys.argv[1:]], check=True)
+            return
+        parser.error("Install requirements-vision.txt before reading the archive")
     root = args.output.resolve()
-    count = stage(args.archive, root)
+    if args.validate_only:
+        manifest = json.loads((root / "archive.json").read_text(encoding="utf-8"))
+        if manifest["sha256"] != file_hash(args.archive):
+            raise ValueError("Archive mismatch")
+        count = sum(e["role"] == "paper" and e["status"] == "staged" for e in manifest["entries"])
+    else:
+        count = stage(args.archive, root)
     print(f"{count} distinct primary PDFs. Supplements stay offline.", flush=True)
-    if not args.local_only:
+    if not args.local_only and not args.validate_only:
         subprocess.run(
             [
                 sys.executable,
@@ -118,9 +137,11 @@ def main():
             ],
             check=True,
         )
-    subprocess.run(
-        [sys.executable, "-B", str(SCRIPTS / "discover_asr.py"), "--root", str(root)], check=True
-    )
+    for script in ("discover_asr.py", "discover_properties.py"):
+        flags = ["--validate-only"] if args.validate_only else []
+        subprocess.run(
+            [sys.executable, "-B", str(SCRIPTS / script), "--root", str(root), *flags], check=True
+        )
 
 
 if __name__ == "__main__":

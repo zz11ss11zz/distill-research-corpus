@@ -12,7 +12,7 @@ from extract_measurement_series import digitize, verified
 from sofc_asr_sources import normal, compact, ASR
 
 
-def rects(im):
+def rects(im, page=False):
     gray = cv2.cvtColor(im, cv2.COLOR_RGB2GRAY)
     ink = (gray < 142).astype("uint8")
 
@@ -21,8 +21,8 @@ def rects(im):
         return cv2.connectedComponentsWithStats(opened)[2][1:]
 
     h, w = ink.shape
-    rows = [(x, (y + (b - 1) / 2), a) for x, y, a, b, c in lines((max(w // 7, 100), 1)) if b < 10]
-    cols = [((x + (a - 1) / 2), y, b) for x, y, a, b, c in lines((1, max(h // 11, 75))) if a < 10]
+    rows = [(x, (y + (b - 1) / 2), a) for x, y, a, b, c in lines((max(w // (10 if page else 7), 100), 1)) if b < 10]
+    cols = [((x + (a - 1) / 2), y, b) for x, y, a, b, c in lines((1, max(h // (18 if page else 11), 75))) if a < 10]
     for x, y, a in rows:
         for x2, y2, a2 in rows:
             if y2 <= y + 80 or abs(x2 - x) > a * 0.04 or abs(a - a2) > a * 0.04:
@@ -260,10 +260,15 @@ def legends(im, plot, samples, reader):
         tol = 85 if max(rgb) < 45 else max(15, min(42, int((255 - min(rgb)) * 0.48)))
         radius = round(max(1.5, size * 0.5 + max(plot["calibration"]["residual_px"])), 2)
         core = max(3, round(size * threshold))
+        adjacent = [label for region, label, score in res or []
+                    if score >= .8 and re.search(r"\bEa\s*=", label, re.I)
+                    and 0 <= np.min(region,axis=0)[0]/2 - u <= w*.13
+                    and abs(np.mean(region,axis=0)[1]/2 - (y+v)/2)<(v-y)*.4]
         traces.append(
             dict(
                 sample=name,
                 legend=tx,
+                adjacent_energy=adjacent[0] if len(adjacent)==1 else None,
                 legend_confidence=round(float(conf), 3),
                 symbol_px=[left + i, t + j, a, h],
                 coverage=round(coverage, 3),
