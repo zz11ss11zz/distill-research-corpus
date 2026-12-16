@@ -211,6 +211,9 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         result = run_batch(root, output, manifest, force=args.full, workers=args.workers,
                            verification=args.verification)
+        from extract_measurement_series import inventory
+        write_atomic(output / "measurement_inventory.json", inventory(result))
+        manifest["artifacts"]["measurement_inventory"] = "measurement_inventory.json"
         manifest["artifacts"]["experimental_results"] = "experimental_results.json"
         write_atomic(output / "manifest.json", manifest)
         write_atomic(output / "experimental_run_status.json",

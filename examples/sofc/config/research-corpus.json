@@ -27,6 +27,8 @@
     "property_catalog": {
       "material": "\\b(?!(?:CPE[0-9]+|SO2|CO2|Cr2O3|O2|H2O|H2)\\b)(?=[A-Za-z0-9.δ−-]*\\d)(?:[A-Z][a-z]?(?:\\d+(?:\\.\\d+)?)?){2,}(?:[-−]δ)?\\b",
       "fields": {
+        "defect_value": "(?:δ[ＭM]?\\s*[=:≈]?\\s*|vacanc\\w*\\s*(?:content|concentration|fraction)?\\s*(?:of|is|=)?\\s*)[0-9.]+(?:\\s*[×x]\\s*10\\s*[−+-]?\\d+)?\\s*(?:%|cm[−-]3|mol/cm3)?",
+        "lattice_value": "\\d+\\.\\d+(?:\\(\\d+\\))?\\s*(?:Å|nm|pm|angstrom)",
         "temperature": "\\b\\d+(?:\\.\\d+)?\\s*(?:°\\s*C|℃|\\bK\\b)",
         "temperature_interval": "\\d+\\s*(?:[-–−]|to)\\s*\\d+\\s*(?:°\\s*C|℃|K\\b)",
         "atmosphere": "\\b(?:dry air|wet air|air|argon|nitrogen|vacuum|pure oxygen|oxygen atmosphere|pO2\\s*=\\s*[\\d.]+\\s*\\w+)\\b",
@@ -49,6 +51,179 @@
         "so2_exposure": "\\d+(?:\\.\\d+)?\\s*(?:ppm|vol\\s*%|%)\\s*(?:SO[₂2]|sul(?:f|ph)ur dioxide)"
       },
       "targets": {
+        "oxygen_nonstoichiometry_delta": {
+          "measurement_contract": {
+            "quantity_ids": [
+              "oxygen_nonstoichiometry_delta",
+              "oxygen_content"
+            ],
+            "numeric_dimensions": {
+              "oxygen_nonstoichiometry_delta": [
+                "ratio",
+                "unit:δ",
+                "unit:O/f.u."
+              ],
+              "oxygen_content": [
+                "ratio",
+                "unit:O/f.u."
+              ]
+            },
+            "evidence_types": [
+              "direct_measurement",
+              "derived_from_measured_data",
+              "direct_observation"
+            ],
+            "definition": "Measured nonstoichiometry δ or reported oxygen content per formula. Distinguish δ from 3−δ, Δδ, prediction, nominal composition and vacancy density."
+          },
+          "match": "oxygen (?:non[ -]?stoichiometry|deficienc\\w*|content)|δ\\s*[=M]|氧非化学计量",
+          "result": "defect_value",
+          "conditions": [
+            "temperature",
+            "atmosphere",
+            "method"
+          ]
+        },
+        "oxygen_vacancy_concentration": {
+          "measurement_contract": {
+            "quantity_ids": [
+              "vacancy_fraction",
+              "vacancy_number_density",
+              "vacancy_molar_concentration"
+            ],
+            "numeric_dimensions": {
+              "vacancy_fraction": [
+                "ratio",
+                "unit:vacancies/f.u."
+              ],
+              "vacancy_number_density": [
+                "number_density"
+              ],
+              "vacancy_molar_concentration": [
+                "molar_concentration"
+              ]
+            },
+            "evidence_types": [
+              "direct_measurement",
+              "derived_from_measured_data",
+              "direct_observation"
+            ],
+            "definition": "Only explicit quantitative vacancy results with stated basis. Delta in formula units belongs under nonstoichiometry. Preserve the original denominator and phase."
+          },
+          "match": "oxygen vacanc|oxygen defect concentration|氧空位",
+          "result": "defect_value",
+          "conditions": [
+            "temperature",
+            "atmosphere",
+            "method"
+          ]
+        },
+        "lattice_parameter": {
+          "measurement_contract": {
+            "quantity_ids": [
+              "lattice_parameter_a",
+              "lattice_parameter_b",
+              "lattice_parameter_c"
+            ],
+            "numeric_dimensions": {
+              "lattice_parameter_a": [
+                "length"
+              ],
+              "lattice_parameter_b": [
+                "length"
+              ],
+              "lattice_parameter_c": [
+                "length"
+              ]
+            },
+            "evidence_types": [
+              "direct_measurement",
+              "derived_from_measured_data",
+              "direct_observation"
+            ],
+            "definition": "Experimental a, b and c with reported uncertainty, phase and diffraction conditions. No transfer across axes or synthesis temperatures."
+          },
+          "match": "lattice (?:parameter|constant)|unit.cell parameters?|晶格常数",
+          "result": "lattice_value",
+          "conditions": [
+            "temperature",
+            "method"
+          ]
+        },
+        "crystal_structure": {
+          "measurement_contract": {
+            "quantity_ids": [
+              "space_group",
+              "crystal_symmetry"
+            ],
+            "numeric_dimensions": {
+              "space_group": [],
+              "crystal_symmetry": []
+            },
+            "evidence_types": [
+              "direct_measurement",
+              "derived_from_measured_data",
+              "direct_observation"
+            ],
+            "definition": "Qualitative experimental symmetry and space-group symbols from diffraction. Do not assign symmetry from the nominal formula."
+          },
+          "match": "space group|crystal structure|Rietveld|空间群",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "method"
+          ]
+        },
+        "operational_stability": {
+          "measurement_contract": {
+            "quantity_ids": [
+              "voltage",
+              "current_density",
+              "power_density",
+              "retention",
+              "decay_rate",
+              "exposure_observation"
+            ],
+            "numeric_dimensions": {
+              "voltage": [
+                "unit:V",
+                "unit:mV"
+              ],
+              "current_density": [
+                "unit:A/cm²",
+                "unit:mA/cm²",
+                "unit:A cm−2",
+                "unit:mA cm−2"
+              ],
+              "power_density": [
+                "power_per_area"
+              ],
+              "retention": [
+                "ratio"
+              ],
+              "decay_rate": [
+                "relative_rate",
+                "unit:mV/1000 h",
+                "unit:mV·1000 h⁻¹",
+                "unit:mV/h"
+              ],
+              "exposure_observation": []
+            },
+            "evidence_types": [
+              "direct_measurement",
+              "derived_from_measured_data",
+              "direct_observation"
+            ],
+            "definition": "Time-resolved performance under stated load, aging, poisoning and recovery. Keep timed ASR in ASR with the same protocol and phase. Separate retained percentages from absolute values."
+          },
+          "match": "durability|stability|degrad|aging|poison|recovery|CO[2₂] exposure|老化|恢复|毒化",
+          "result": "outcome",
+          "conditions": [
+            "temperature",
+            "atmosphere",
+            "duration",
+            "load"
+          ]
+        },
         "ASR": {
           "measurement_contract": {
             "quantity_ids": ["polarization_resistance", "localized_resistance", "resistance_change_fraction", "resistance_ratio"],

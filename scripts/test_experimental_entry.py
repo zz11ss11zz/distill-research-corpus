@@ -100,7 +100,14 @@ class PublicEntryTests(unittest.TestCase):
                 payload = json.loads((output / "experimental_results.json").read_text(encoding="utf-8"))
                 self.assertEqual(payload["status"], "complete")
                 self.assertEqual(payload["summary"]["source_count"], 1)
-                self.assertEqual(payload["summary"]["coverage_pairs"], 12)
+                self.assertEqual(payload["summary"]["coverage_pairs"], 17)
+                self.assertTrue({"oxygen_nonstoichiometry_delta","oxygen_vacancy_concentration",
+                                 "lattice_parameter","crystal_structure","operational_stability"}
+                                <= {item["property"] for item in payload["coverage"]})
+                index = json.loads((output / "measurement_inventory.json").read_text(encoding="utf-8"))
+                self.assertEqual(index["run_id"],payload["run_id"])
+                self.assertEqual([(x["conditions"]["temperature_C"], x["value"]) for x in index["pairs"]],
+                                 [(640,28)])
                 steps = payload["preparation_steps"]
                 self.assertEqual([s["sample"] for s in steps], ["LaFeO3 powder", "LaFeO3 electrode"])
                 self.assertEqual([s["sample"] for s in payload["test_preparation_steps"]], ["LaFeO3 section"])

@@ -3,13 +3,13 @@
 <h3 align="center">多篇 PDF 并行提取 · 自动调度 · 原文证据可追溯</h3>
 
 <p align="center">
-  v1.0.0 已支持并行提取。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
+  v1.0.2 已支持并行提取。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.0-22795A" alt="版本 1.0.0" />
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.2-22795A" alt="版本 1.0.2" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
   <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
@@ -35,7 +35,7 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**[版本 1.0.0](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**[版本 1.0.2](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
 
 若同一篇论文在表格中给值、在方法页给气氛，可通过已有核验记录将两处定位绑到具体样品和性质。样品标识、同一测量的别名和去重方法见[测量证据格式](references/measurement-evidence.md)。使用 SOFC 示例的项目可通过[筛选入口](examples/sofc/references/screening.md)读取原文补核记录，分别统计定量测量和定性结果。
 
@@ -69,7 +69,7 @@
 
 ## 快速开始
 
-从 [v1.0.0 发布页](https://github.com/zz11ss11zz/distill-research-corpus/releases/tag/v1.0.0) 下载 `distill-research-corpus-v1.0.0.zip`，解压后进入 `distill-research-corpus` 目录。下列示例先建立环境并运行合成样本。正式论文目录默认使用 `--workers auto` 并行提取。
+解压 `distill-research-corpus-v1.0.2.zip` 后进入 `distill-research-corpus` 目录。下列示例先建立环境并运行合成样本。正式论文目录默认使用 `--workers auto` 并行提取。
 
 ```sh
 python -m venv .venv
@@ -102,7 +102,7 @@ python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset so
 
 安装为 Skill 后，也可以直接向 Codex 提出请求。
 
-> 使用 $distill-research-corpus 并行读取 D:\papers 下的 SOFC 阴极论文。自动安排并发，逐批复核，提取 12 项性质和制备工艺，保留样品、条件和原文页码，分开统计定量结果、定性结论及待核原因。
+> 使用 $distill-research-corpus 并行读取 D:\papers 下的 SOFC 阴极论文。自动安排并发，逐批复核，提取 17 项性质和制备工艺，保留样品、条件和原文页码，分开统计定量结果、定性结论及待核原因。
 
 ### 并行提取与核验
 
@@ -147,7 +147,9 @@ python scripts/evaluate_extraction.py "D:/papers/outputs/json/knowledge_distilla
 
 比较阻抗时先核对量的物理意义和归一化口径。总极化电阻与单个拟合弧的电阻均可记录，各自保留分量说明。活化能、氧分压指数和晶面间距有各自的物理意义，默认入口核对其与目标性质的关系。电极烧制条件按样品和电池结构关联，保留制备页和结果页。归属不明的候选可在 `pending_scope` 查看，已排除候选及原因可在 `excluded_scope` 查看。
 
-### SOFC 阴极预设的 12 项性质
+### SOFC 阴极预设的 17 项性质
+
+各性质均按[原始测点工作流](references/original-properties.md)核对测点及作者补充材料。
 
 实验 PDF 入口同时提取工艺，在 `experimental_results.json` 的 `preparation_steps` 中逐步记录样品、工艺阶段、方法、原料、条件、物理页码和原文片段。覆盖材料合成（前驱体配比、球磨、煅烧等）、电极制备（制浆、涂覆、烧结等）和电池装配。原文给出顺序时保留顺序，信息不全或原文片段未能匹配时标记待核。工艺步骤单列，不计入性质测量数。
 
@@ -159,6 +161,11 @@ python scripts/evaluate_extraction.py "D:/papers/outputs/json/knowledge_distilla
 
 | 性质 | 提取口径 | 默认比较条件 |
 |---|---|---|
+| 氧非化学计量 | 分开保留实测 δ 和氧含量 | 温度、气氛、方法 |
+| 氧空位浓度 | 区分分数、数密度和摩尔浓度 | 温度、气氛、方法 |
+| 晶格参数 | 原文晶轴和单位 | 温度、方法 |
+| 晶体结构 | 空间群和晶体对称性 | 温度、方法 |
+| 运行稳定性 | 老化、毒化、切换和恢复 | 温度、气氛、时间、负载 |
 | 面积比电阻与极化电阻（ASR、Rp） | 保留整电池、单电极或拟合弧分量的口径；电阻比或变化率须能定位参与比较的两个电阻。 | 温度、气氛、电池构型、归一化口径 |
 | 电导率 | 电导率及其比值，保留作者报告的总电导或电子电导等定义。 | 温度、气氛 |
 | 峰值功率密度 | 完整电池的峰值功率密度及其比值。气氛须能关联到功率测试。 | 温度、功率测试气氛、电池构型 |

@@ -554,7 +554,18 @@ def extract_pdf(
             except Exception as exc:  # malformed individual pages should not lose the document
                 text = ""
                 errors.append(f"page {number}: {exc}")
-            pages.append({"page": number, "text": text, "text_chars": len(text)})
+            text_source = "embedded_pdf_text"
+            if not text:
+                try:
+                    import pypdfium2 as pdfium
+                    with pdfium.PdfDocument(str(path)) as alternate:
+                        recovered = alternate[number-1].get_textpage().get_text_range()
+                        text = clean_text(recovered.replace("\ufffe", "").replace("\uffff", ""))
+                        if text:
+                            text_source = "embedded_pdfium_fallback"
+                except Exception as exc:
+                    errors.append(f"page {number} PDFium: {exc}")
+            pages.append({"page": number, "text": text, "text_chars": len(text), "text_source": text_source})
     except Exception as exc:
         errors.append(f"document: {exc}")
 
@@ -568,11 +579,6 @@ def extract_pdf(
                 page["text_chars"] = len(ocr_text)
                 page["text_source"] = "windows_ocr_zh-Hans-CN_150dpi"
                 ocr_pages_used += 1
-            else:
-                page["text_source"] = "embedded_pdf_text"
-    else:
-        for page in pages:
-            page["text_source"] = "embedded_pdf_text"
 
     all_text = "\n".join(item["text"] for item in pages)
     category = source["category"]

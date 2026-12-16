@@ -3,13 +3,13 @@
 <h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  v1.0.0 supports parallel extraction across papers. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
+  v1.0.2 supports parallel extraction across papers. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Version-1.0.0-22795A" alt="Version 1.0.0" />
+  <img src="https://img.shields.io/badge/Version-1.0.2-22795A" alt="Version 1.0.2" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -35,7 +35,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**[Version 1.0.0](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
+**[Version 1.0.2](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -69,7 +69,7 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
-Download `distill-research-corpus-v1.0.0.zip` from the [v1.0.0 release](https://github.com/zz11ss11zz/distill-research-corpus/releases/tag/v1.0.0), extract it and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
+Extract `distill-research-corpus-v1.0.2.zip` and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
 
 ```sh
 python -m venv .venv
@@ -103,7 +103,7 @@ python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --pre
 
 After installing the skill, you can also ask Codex directly.
 
-> Use $distill-research-corpus to read the SOFC cathode papers in /path/to/papers in parallel. Schedule workers automatically, verify every batch, extract all 12 properties and preparation steps, and preserve sample identities, test conditions and page references. Count numeric results, qualitative findings and reasons for review separately.
+> Use $distill-research-corpus to read the SOFC cathode papers in /path/to/papers in parallel. Schedule workers automatically, verify every batch, extract all 17 properties and preparation steps, and preserve sample identities, test conditions and page references. Count numeric results, qualitative findings and reasons for review separately.
 
 #### Parallel extraction and verification
 
@@ -146,7 +146,9 @@ Use an independently reviewed [reference file](references/output-contract.md#ref
 
 The extraction command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
 
-### The 12 properties in the SOFC cathode preset
+### The 17 properties in the SOFC cathode preset
+
+Use the [original property workflow](references/original-properties.md) for all reported points and supplemental tables.
 
 The experimental PDF reader also extracts preparation routes into `experimental_results.json` under `preparation_steps`. Each step identifies its specimen, stage, method, reported inputs and conditions, physical page and source passage. Steps cover material synthesis (including precursor ratios, milling and calcination), electrode fabrication (ink, deposition and firing), and cell assembly. The reported order is retained when available. Missing information or an unmatched source passage is flagged for review. Preparation steps are counted separately from property measurements.
 
@@ -158,6 +160,11 @@ With `--preset sofc`, each paper is checked against every property below. Projec
 
 | Property | What is extracted | Default comparison conditions |
 |---|---|---|
+| Oxygen nonstoichiometry | Measured δ and oxygen content with their published basis | Temperature, gas, method |
+| Oxygen vacancy concentration | Separate fraction, number density and molar concentration | Temperature, gas, method |
+| Lattice parameters | Measured axes and units | Temperature, method |
+| Crystal structure | Space group and symmetry | Temperature, method |
+| Operational stability | Aging, poisoning, gas switch and recovery | Temperature, gas, time, load |
 | Area-specific and polarization resistance (ASR, Rp) | Distinguish whole-cell, single-electrode and fitted arc resistances. For a ratio or fractional change, identify both source resistances. | Temperature, atmosphere, cell configuration, normalization |
 | Electrical conductivity | Conductivity and its ratios, retaining the reported basis, such as total or electronic conductivity. | Temperature, atmosphere |
 | Peak power density | Full-cell peak power density and its ratios. The gas assignment must apply to the power test. | Temperature, power-test atmosphere, cell configuration |

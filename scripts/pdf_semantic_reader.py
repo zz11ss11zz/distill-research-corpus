@@ -44,6 +44,31 @@ Separate specimens, batches and controls. Never infer a route from composition o
 methods. Distinguish heating during synthesis from operating and aging conditions. Use [] if absent.
 For each tested sample, extract every explicitly printed experimental value in body, tables,
 captions and figure inset tables. Read the actual rendered symbols, units and column headings.
+Audit each temperature sweep against the number and order of its temperatures, sample rows,
+units and values. Emit one record per explicit sample-condition pair, including non-target
+temperatures. Keep replicates, gas switches, degradation and fresh sweeps distinguishable.
+Never pair two lists unless the paper establishes their ordering. Even when a property is
+reported, include in coverage.reason each figure-only series, page and panel, legend, axis
+transform, visible marker count, printed anchors, missing temperatures and cited supporting
+tables when identifiable. Flag mismatches; never interpolate or turn a fit into data.
+For ALL experimental properties including ASR/Rp record the authors' explicit measured pairs. Inventory discrete experimental
+markers in coverage for the separate calibrated reading step. Exclude database conversions,
+standardized series, interpolations and extrapolations from original measurements. Never
+choose target temperatures, sample curves or error bars, fill gaps at regular intervals,
+or snap an x coordinate to an assumed setpoint. Locate the marker using its legend first,
+then inspect both axes. Leave overlapped or unresolved marks for review. Keep ranges as ranges.
+For each configured transport or defect property distinguish every observed series. Use
+conditions.quantity_basis to retain delta, oxygen stoichiometry, vacancy fraction, number
+density or molar concentration, Dchem/D*/Dself, kchem/k*, electronic/total/oxide-ion
+conductivity, or unresolved. Preserve the printed symbol, units, denominator, method, sample
+form, direction, gas and pO2 step. Never derive vacancy concentration from formula, delta,
+oxygen content, or a predicted series. A reduced coefficient from measured ECR is an
+author-derived observation only at tested conditions. Fitted-line samples are forbidden.
+Record lattice parameter axes, symmetry and phase with measurement temperature when stated.
+For stability, poisoning, recovery and aging, retain elapsed time with unit, time origin,
+gas-switch event, loading, protocol and sample state. Link powder, electrode, firing and
+test preparation only to the same experimentally identified specimen. Inventory every SI
+table or figure reference separately, including unresolved or continuous-only traces.
 Do a second pass over the figures/tables and methods to check every pairing. Exclude cited values,
 model inputs and curve estimates; inventory curve-only evidence in coverage. Keep inequalities,
 intervals and supported qualitative findings. A repeated value from the same test is one result.
