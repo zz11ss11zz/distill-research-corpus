@@ -1,17 +1,12 @@
 """One-command SOFC archive processing. Keep supplementary files local."""
 
-import argparse
-import importlib.util
 from hashlib import sha256
 import json
 from pathlib import Path, PurePosixPath
-import subprocess
-import sys
 from zipfile import ZipFile
 
 from evidence_audit import write_atomic
 
-SCRIPTS = Path(__file__).resolve().parent
 
 
 def file_hash(path):
@@ -22,7 +17,17 @@ def file_hash(path):
         return h.hexdigest()
 
 
-def stage(archive, root):
+def role_for(path, selection):
+    import re
+    if path.suffix.lower() != ".pdf":
+        return "supplement"
+    if selection is not None:
+        return "paper" if path.as_posix() in selection else "skip"
+    si = re.search(r"(?i)(?:^|[._ -])(?:si|esi|supp|supplementary|supplement|supporting|mmc\d+|suppl)(?:[._ -]|$)|补充|附录|_s\d+$|supplmat|_suppl", path.stem)
+    return "supplement" if si or len(path.parts) != 1 else "paper"
+
+
+def stage(archive, root, selection=None, *, sort_members=False):
     """Never extract a member-supplied path. Keep aliases in the manifest."""
     entries, selected, seen = [], [], set()
     root = root.resolve()
@@ -37,14 +42,19 @@ def stage(archive, root):
     with ZipFile(archive) as z:
         if len(z.infolist()) > 10000 or sum(i.file_size for i in z.infolist()) > 2**32:
             raise ValueError("Split this archive into smaller batches.")
-        for m in z.infolist():
+        members = list(z.infolist())
+        if sort_members:
+            members.sort(key=lambda e: e.filename.replace(chr(92), "/"))
+        for m in members:
             if m.is_dir():
                 continue
             path = PurePosixPath(m.filename.replace("\\", "/"))
             if path.is_absolute() or ".." in path.parts or ":" in str(path):
                 raise ValueError("Invalid archive path.")
             suffix = path.suffix.lower()
-            role = "paper" if len(path.parts) == 1 and suffix == ".pdf" else "supplement"
+            role = role_for(path, selection)
+            if role == "skip":
+                continue
             item = dict(member=m.filename, size=m.file_size, role=role)
             entries.append(item)
             if suffix not in (".pdf", ".xlsx", ".docx"):
@@ -76,72 +86,15 @@ def stage(archive, root):
                 selected.append(name)
             item["status"] = "staged"
     if not selected:
-        raise ValueError("Place primary PDFs at the root of the ZIP.")
+        raise ValueError("Place papers at the input root or use --pdf-source-list for nested papers.")
     write_atomic(previous, dict(sha256=digest, entries=entries))
     write_atomic(root / "papers.json", selected)
     return len(selected)
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--archive",
-        required=True,
-        type=Path,
-        help="ZIP with primary PDFs at root and local author XLSX files",
-    )
-    parser.add_argument("--output", required=True, type=Path)
-    parser.add_argument(
-        "--local-only",
-        action="store_true",
-        help="Rebuild points from an existing complete strict run, without a reader call",
-    )
-    parser.add_argument(
-        "--validate-only", action="store_true", help="Replay both offline outputs from a completed run"
-    )
-    args = parser.parse_args()
-    if not importlib.util.find_spec("rapidocr_onnxruntime"):
-        env = SCRIPTS.parent / ".venv"
-        python = env / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
-        if python.is_file() and Path(sys.prefix).resolve() != env.resolve():
-            subprocess.run([str(python), "-E", "-s", "-B", __file__, *sys.argv[1:]], check=True)
-            return
-        parser.error("Install requirements-vision.txt before reading the archive")
-    root = args.output.resolve()
-    if args.validate_only:
-        manifest = json.loads((root / "archive.json").read_text(encoding="utf-8"))
-        if manifest["sha256"] != file_hash(args.archive):
-            raise ValueError("Archive mismatch")
-        count = sum(e["role"] == "paper" and e["status"] == "staged" for e in manifest["entries"])
-    else:
-        count = stage(args.archive, root)
-    print(f"{count} distinct primary PDFs. Supplements stay offline.", flush=True)
-    if not args.local_only and not args.validate_only:
-        subprocess.run(
-            [
-                sys.executable,
-                "-B",
-                str(SCRIPTS / "run_incremental_distillation.py"),
-                "--pdf-dir",
-                str(root),
-                "--preset",
-                "sofc",
-                "--pdf-source-list",
-                "papers.json",
-                "--output",
-                "results",
-                "--verification",
-                "strict",
-                "--workers",
-                "auto",
-            ],
-            check=True,
-        )
-    for script in ("discover_asr.py", "discover_properties.py"):
-        flags = ["--validate-only"] if args.validate_only else []
-        subprocess.run(
-            [sys.executable, "-B", str(SCRIPTS / script), "--root", str(root), *flags], check=True
-        )
+    from run_incremental_distillation import main as run
+    run()
 
 
 if __name__ == "__main__":

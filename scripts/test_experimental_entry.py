@@ -15,7 +15,7 @@ from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 from run_incremental_distillation import main
 
 
-def write_sample_pdf(path, value=28):
+def write_sample_pdf(path, value=28, extra=()):
     writer = PdfWriter()
     page = writer.add_blank_page(width=600, height=800)
     font = DictionaryObject({
@@ -34,6 +34,7 @@ def write_sample_pdf(path, value=28):
         "The manuscript describes the geometry of the specimen and the probe arrangement.",
         "The authors give no testing atmosphere for this measurement.",
     ]
+    lines.extend(extra)
     content = DecodedStreamObject()
     content.set_data(("BT /F1 11 Tf 14 TL 24 740 Td " + " T* ".join(f"({line}) Tj" for line in lines) + " ET").encode("ascii"))
     page[NameObject("/Contents")] = writer._add_object(content)
@@ -90,7 +91,8 @@ class PublicEntryTests(unittest.TestCase):
                     argv = ["runner", "--root", str(root)]
                 else:
                     papers = root / "nested"
-                    argv = ["runner", "--pdf-dir", str(root), "--preset", "sofc"]
+                    (root / "list.json").write_text('["nested/example.pdf"]')
+                    argv = ["runner", "--pdf-dir", str(root), "--preset", "sofc", "--pdf-source-list", "list.json"]
                 papers.mkdir(parents=True)
                 write_sample_pdf(papers / "example.pdf")
                 with patch.object(sys, "argv", argv), patch("pdf_semantic_reader.read_paper", side_effect=offline_read) as reader:
@@ -104,7 +106,8 @@ class PublicEntryTests(unittest.TestCase):
                 self.assertTrue({"oxygen_nonstoichiometry_delta","oxygen_vacancy_concentration",
                                  "lattice_parameter","crystal_structure","operational_stability"}
                                 <= {item["property"] for item in payload["coverage"]})
-                index = json.loads((output / "measurement_inventory.json").read_text(encoding="utf-8"))
+                index = (payload["measurement_inventory"] if "--pdf-dir" in argv else
+                         json.loads((output / "measurement_inventory.json").read_text(encoding="utf-8")))
                 self.assertEqual(index["run_id"],payload["run_id"])
                 self.assertEqual([(x["conditions"]["temperature_C"], x["value"]) for x in index["pairs"]],
                                  [(640,28)])

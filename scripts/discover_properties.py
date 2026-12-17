@@ -33,10 +33,12 @@ PROPS = {
     "voltage": "operational_stability",
     "decay_rate": "operational_stability",
     "D_bulk": "oxygen_diffusion_coefficient",
+    "D_tracer": "oxygen_diffusion_coefficient",
+    "k_tracer": "oxygen_surface_exchange_coefficient",
 }
 FORMULA = re.compile(r"(?<![A-Za-z0-9.])(?:[A-Z][a-z]?(?:\d+(?:\.\d+)?)?){2,}O\d+(?![\d.])")
 PROTOCOL = (
-    "method",
+    "method", "pO2_bar", "duration_min", "depth_profile", "quantity_basis",
     "atmosphere",
     "pO2_initial_atm",
     "pO2_final_atm",
@@ -189,19 +191,30 @@ def include_printed(strict, points, add):
     for row in strict:
         if not row["sample"] or not row["original_candidate"] or row["result_kind"] != "scalar":
             continue
+        if any(row["observation_id"] in p.get("observation_ids", []) for p in points):
+            continue
         q = row["quantity"]
         kind = {
             "lattice_parameter_a": "lattice_a",
             "oxygen_nonstoichiometry_delta": "delta",
             "peak_power_density": "PPD",
             "thermal_expansion_coefficient": "TEC",
+            "oxygen_content": "oxygen_content",
+            "time_to_endpoint": "time_to_endpoint",
             "voltage": "voltage",
+            "polarization_resistance": "ASR",
+            "area_specific_resistance": "ASR",
+            "electrical_conductivity": "conductivity",
             "decay_rate": "decay_rate",
         }.get(q)
         if q == "oxygen_diffusion_coefficient" and "bulk chemical" in str(
             row["conditions"].get("quantity_basis", "")
         ):
             kind = "D_bulk"
+        basis = str(row["conditions"].get("quantity_basis", "")).lower()
+        if "tracer" in basis:
+            kind = {"oxygen_diffusion_coefficient": "D_tracer",
+                    "oxygen_surface_exchange_coefficient": "k_tracer"}.get(q, kind)
         if not kind or type(row["value"]) not in (float, int) or not row["unit"]:
             continue
         hit = dict(
@@ -414,11 +427,11 @@ def assemble(asr, batch, docs, series, tables, inventory, issues, examples):
                 property=r["property"],
                 reader_status=r["status"],
                 reader_count=r["in_scope_count"],
-                reader_evidence=r["reason"],
+                reader_evidence=r.get("reason"),
                 recovered_ids=matches,
                 review_series=r["status"] == "unresolved" or (r["status"] == "reported" and not matches),
                 figure_or_table_mentioned=bool(
-                    re.search(r"\b(?:Fig|Table|marker|supplement)", r["reason"], re.I)
+                    re.search(r"\b(?:Fig|Table|marker|supplement)", r.get("reason") or "", re.I)
                 ),
             )
         )
@@ -515,3 +528,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
