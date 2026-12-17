@@ -332,7 +332,7 @@ def process_paper(doc, root, cache, recipe, targets, scope, force, verification,
     return result, report
 
 
-def run_batch(root, output, manifest, force=False, *, workers="auto", verification="strict"):
+def run_batch(root, output, manifest, force=False, *, workers="auto", verification="strict", cache_dir=None, source_order=None):
     """Return the published payload, or raise with a non-complete status on disk."""
     root = Path(root).resolve()
     output = (root / output).resolve()
@@ -371,6 +371,8 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                 raise ValueError("No target properties in the active catalog")
             documents = json.loads((output / "documents.json").read_text(encoding="utf-8"))
             papers = [doc for doc in documents if doc["category"] == "paper" and Path(doc["path"]).suffix.lower() == ".pdf"]
+            if source_order is not None:
+                papers.sort(key=lambda doc: source_order[doc["path"]])
             total = len(papers)
             if len({doc["sha256"].lower() for doc in papers}) != len(papers):
                 raise ValueError("Duplicate PDF hash in canonical inventory")
@@ -381,7 +383,7 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                 "value_grounding.py", "reader_audit.py", "review_plan.py", "../VERSION")]
             recipe = digest([scope["profile_sha256"], targets, selection, versions, reader.reader_fingerprint(),
                              verification])
-            cache = output / ".pdf_reading_cache"
+            cache = cache_dir or output / ".pdf_reading_cache"
             cache.mkdir(exist_ok=True)
             generations = refresh_generations(cache, recipe, papers, force, run_id)
             groups = {group: [] for group in RESULT_GROUPS}

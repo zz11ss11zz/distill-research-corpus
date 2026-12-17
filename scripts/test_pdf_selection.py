@@ -20,7 +20,7 @@ class SelectionTests(unittest.TestCase):
             for number in range(3):
                 write_sample_pdf(root / f"{number}.pdf", number + 1)
             args = ["runner", "--pdf-dir", str(root), "--preset", "sofc", "--workers", "1",
-                    "--output", "out", "--pdf-source-list", "requested.json"]
+                    "--output", "out", "--cache-dir", str(root / "cache"), "--pdf-source-list", "requested.json"]
             with patch.object(sys, "argv", args), patch("pdf_semantic_reader.read_paper", side_effect=offline_read) as reader:
                 for count in (1, 2):
                     selection.write_text(json.dumps([f"{n}.pdf" for n in range(count)]), encoding="utf-8")

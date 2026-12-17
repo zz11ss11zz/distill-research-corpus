@@ -60,10 +60,10 @@ def compatible(descriptions):
     return all(len(s) == 1 for s in values.values())
 
 
-def collect(root, archive, docs, batch):
+def collect(root, archive, docs, batch, inferred=None):
     from sofc_asr_plots import plot_series
 
-    samples, pending = sample_index(root, docs, archive["entries"])
+    samples, pending = inferred if inferred is not None else sample_index(root, docs, archive["entries"])
     tables, issues = table_series(root, docs, archive["entries"], samples)
     pending.extend(issues)
     graphs, issues = plot_series(root, docs, samples)

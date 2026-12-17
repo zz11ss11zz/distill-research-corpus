@@ -74,7 +74,12 @@ def main() -> None:
     profile = parser.add_mutually_exclusive_group()
     profile.add_argument("--config", type=Path)
     profile.add_argument("--preset", choices=["sofc"], help="Use a bundled material catalog for a bare PDF folder.")
+    location.add_argument("--archive", type=Path, help="ZIP with root papers and local supplements")
+    parser.add_argument("--cache-dir", type=Path, help="Optional persistent private reader cache outside the output")
     args = parser.parse_args()
+    if args.archive or args.pdf_dir:
+        from unified_extraction import extract
+        return extract(args, parser, run_pipeline)
     root = (args.pdf_dir or args.root).resolve()
     if not root.is_dir():
         parser.error("The input directory must exist.")
@@ -210,7 +215,8 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
         from experimental_batch import run_batch
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         result = run_batch(root, output, manifest, force=args.full, workers=args.workers,
-                           verification=args.verification)
+                           verification=args.verification, cache_dir=args.cache_dir,
+                           source_order=getattr(args, "source_order", None))
         from extract_measurement_series import inventory
         write_atomic(output / "measurement_inventory.json", inventory(result))
         manifest["artifacts"]["measurement_inventory"] = "measurement_inventory.json"
@@ -218,7 +224,8 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
         write_atomic(output / "manifest.json", manifest)
         write_atomic(output / "experimental_run_status.json",
                      {"status": "complete", "artifact": "experimental_results.json", "run_id": result["run_id"]})
-        print(json.dumps({"artifact": str(output / "experimental_results.json"), "records": len(result["records"]),
+        if not args.pdf_dir:
+            print(json.dumps({"artifact": str(output / "experimental_results.json"), "records": len(result["records"]),
                           "coverage_pairs": len(result["coverage"])}))
 
 

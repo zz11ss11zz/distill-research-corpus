@@ -3,13 +3,13 @@
 <h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  v1.0.4 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
+  v1.0.5 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Version-1.0.4-22795A" alt="Version 1.0.4" />
+  <img src="https://img.shields.io/badge/Version-1.0.5-22795A" alt="Version 1.0.5" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -23,7 +23,6 @@
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick Start</a> ·
-  <a href="#parallel-extraction-and-verification">Parallel Extraction</a> ·
   <a href="#use-your-own-project">Project Profiles</a> ·
   <a href="#outputs-and-trust-boundary">Evidence</a> ·
   <a href="#development">Development</a>
@@ -35,7 +34,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**[Version 1.0.4](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
+**[Version 1.0.5](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -69,27 +68,20 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
-For [automatic SOFC property recovery](references/automatic-properties.md) install `requirements-vision.txt` and run `python scripts/run_sofc_archive.py --archive papers.zip --output run`. Root PDFs are sent to the configured reader by default. The supplemental data stay local.
+## ZIP and directory extraction in 1.0.5
 
-Extract `distill-research-corpus-v1.0.4.zip` and enter the `distill-research-corpus` directory. Start with a synthetic example. PDF folders use automatic parallel extraction by default (`--workers auto`).
+Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 
-```sh
-python -m venv .venv
-# PowerShell: .\.venv\Scripts\Activate.ps1
-# Bash: source .venv/bin/activate
-python -m pip install -r requirements.txt
-python scripts/preflight_corpus.py --root examples/battery
-python scripts/run_incremental_distillation.py --root examples/battery
-```
+~~~text
+python scripts/run_incremental_distillation.py --archive papers.zip --output run
+python scripts/run_incremental_distillation.py --pdf-dir papers --output run
+~~~
 
-Inspect `examples/battery/outputs/json/knowledge_distillation/manifest.json` and `evidence_facts.json`. Run the same command again to exercise incremental reuse. These outputs are ignored by Git.
+The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. A custom local reader can still be selected through DISTILL_PDF_READER. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
 
-Try the other synthetic profiles:
+The only delivered artifact is experimental_results.json. The successful batch retains records, coverage, preparation_steps, pending_scope, excluded_scope, paper_runs and source paths. sources lists input members and source hashes where available. measurement_inventory is embedded. measurements contains the sample map, scalar_observation_ids, points, unlinked_point_ids, table and plot evidence, fitted components, activation energies, conflicts and pending items. Link points by observation_ids. Unlinked points are additional candidates to review for overlap. Never add the point count to the number of records. Distinguish D_tracer and k_tracer from Dchem and kchem. The sample index is conservative. Unsupported and ambiguous series remain open for review.
 
-```sh
-python scripts/run_incremental_distillation.py --root examples/alloy
-python scripts/run_incremental_distillation.py --root examples/sofc
-```
+The following maintenance sections apply to --root projects.
 
 ## Use your own project
 

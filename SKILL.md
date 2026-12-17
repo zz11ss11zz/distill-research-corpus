@@ -28,63 +28,24 @@ against the original tables, figure markers, axes and legends. Preserve both
 readings and locators. Flag unresolved conflicts or unavailable primary evidence
 for review. A numerical match alone cannot justify changing a temperature.
 
-## Run
+## Default extraction for a ZIP or directory
 
-For a ZIP of SOFC papers named by target composition, use the [automatic property adapter](references/automatic-properties.md)
-with the optional vision dependencies. Check which root PDFs are authorized before invoking the strict reader.
-Keep supplements local. Use a new run directory and pass only the original archive and output path.
+Use the bundled SOFC preset unless another catalog is requested. Do not ask for a material list, a formula filename, or a measurement plan. Use Python 3.11/3.12 with requirements-vision.txt installed. Check which PDFs are authorized before running. The signed-in Codex CLI receives primary page images and text unless DISTILL_PDF_READER specifies a local reader. Keep supplements local.
 
-~~~text
-python scripts/run_sofc_archive.py --archive papers.zip --output run
-python scripts/run_sofc_archive.py --archive papers.zip --output run --validate-only
-~~~
-
-Report the recovered series by property, source and condition in `property_points.json`.
-Check every paper-property coverage row, review conflicts, unsupported sources and ambiguous marks.
-Consult `asr_points.json` for the [baseline ASR workflow](references/automatic-asr.md).
-Never sum these overlapping outputs. Keep author fits and exposure series separate from baseline points.
-Archive runs infer their own plot and worksheet settings. Do not ask for a plan, choose temperatures or
-use prior observations during discovery. Use the reviewed workflow below for unsupported sources or
-a separate adjudication. Automatic results remain machine candidates.
-
-For a batch of experimental PDFs, run the normal entry point once. Use the requested project's property catalog. For SOFC cathodes in a bare directory:
+Place papers at the input root, supplements in SI/. Nested PDFs and common SI filenames default to local supplements. Check the input layout and use --pdf-source-list with only authorized root-relative primary paths for nested papers. Explicit lists override PDF classification and exclude every unlisted PDF. Use a fresh output directory. Choose one command.
 
 ~~~text
-python scripts/run_incremental_distillation.py --pdf-dir "D:\papers" --preset sofc
+python scripts/run_incremental_distillation.py --archive papers.zip --output run
+python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 ~~~
 
-### Codex scheduling
+Relative output paths resolve from the PDF folder or ZIP parent. Return only experimental_results.json after exit code 0 and status complete. Both commands run sample inference, plots, table and SI recovery, reconciliation and conflict checks automatically. Read records and measurements together. Follow observation_ids from measurements.points to records. Do not add overlapping counts. Inspect unlinked_point_ids, pending, conflicts and supplement_inventory. The scalar_observation_ids index includes all numerical scalar records, even if no sample label was resolved. Keep measurements, conditions, original evidence, temperatures, uncertainties and controls separate. Never sample continuous curves or replace missing values with fitted estimates. Machine readings require source review.
 
-Own concurrency decisions for every batch, including project runs and retries. Do not ask the
-user for a worker count. Inspect the amount of new work, PDF size and complexity, free memory,
-available CPUs, other running work and known reader limits. Choose the budget for this run.
-For a known service cap, shared machine or heavy PDFs, set `DISTILL_WORKER_LIMIT` to your
-chosen positive ceiling in the child process environment only. Respect tighter existing limits.
-Otherwise leave the ceiling to the resource probe. Use one invocation per input folder and
-keep `--workers auto` (the default). Never launch competing writers for one output directory.
+Use --workers auto and --verification strict by default. Use --cache-dir outside the output only when keeping a private reading cache is appropriate. Without this option staging and cache are temporary. Do not deliver intermediates or run additional export scripts for the default request. See [extraction details](references/automatic-properties.md).
 
-The dispatcher computes separate parsing and reading limits. It increases reader concurrency
-after successful reads and reduces it after transport errors, including retried rate limits.
-Check `experimental_progress.json` during a run and final `scheduling` in `experimental_results.json` for changes and peak
-in-flight work. Reassess the budget on retries. Keep the user's verification mode unchanged.
-Use a numeric `--workers` override only when explicitly requested.
+## Separate project maintenance mode
 
-Keep `--verification strict` as the default. Use `balanced` for selective page review and
-`fast` only for screening. For a subset, use `--pdf-source-list` with a JSON array of
-root-relative paths and a dedicated output. Inspect `paper_runs`, `summary.review` and
-`review_reasons`. A quoted number must match the original value, sample, unit and conditions.
-Treat review edits as changes, never as confirmed corrections. For an independent benchmark,
-run `scripts/evaluate_extraction.py` using the [reference format](references/output-contract.md#reference-evaluation).
-
-On failure, inspect `failed_sources` and `unfinished_sources`. Retry with the same profile,
-reader, output and mode without `--full`. Built-in reading resumes completed page batches.
-Do not deliver `experimental_results.last_success.json` as the current run. Check matching
-run IDs. Update `DISTILL_READER_REVISION` if the underlying service or adapter changes without
-an executable or model setting change.
-
-Use `--pdf-dir <folder> --config <profile.json>` for other catalogs. A configured SOFC project, including a pre-0.6.6 copy of the example, uses its existing `--root <project>` command. Other configured projects can enable `evidence_rules.read_experimental_pdfs` alongside their property catalog. Set it explicitly to false to run only deterministic indexing in project mode. The default reader uses the current Codex CLI login and sends each paper's page images and indexed text to its configured ChatGPT service for extraction and a second source check. To keep processing offline, configure a local reader executable through `DISTILL_PDF_READER`. Select a reader authorized to process the input PDFs.
-
-Deliver `outputs/json/knowledge_distillation/experimental_results.json` after the command succeeds and the run and artifact both show `complete`. It contains records and a coverage decision per PDF and catalog property. A row with insufficient conditions stays in the file with `comparison_status=needs_review` and named gaps. `conditions_present` describes available fields; the measurements are machine-read. The deterministic exports, including `reported_sofc_measurements.json`, are intermediate diagnostics. No hand-prepared answer JSON is required. A failed reader exits nonzero; a retry can reuse previously validated individual PDFs.
+Only when explicitly managing an existing configured corpus with --root, use the project procedures below.
 
 Resolve the installed skill directory and Python executable before using these templates:
 
