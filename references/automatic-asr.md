@@ -1,6 +1,8 @@
 # ASR recovery
 
-## ZIP and directory extraction in 1.0.8
+## ZIP and directory extraction in 1.0.9
+
+Nyquist and Bode phase evidence are in measurements.impedance_evidence. Check the sign in axes.y.quantity and the printed Ω or Ω cm² unit before comparing panels. The reader prefers one independently calibrated view of each series, excludes unresolved overlays and keeps purely bounded bands separate. A Nyquist image alone does not supply pointwise frequencies, fitted circuit parameters or ASR. No arc diameter, area normalization or symmetric-cell factor is applied.
 
 For framed primary-PDF images, the local reader uses independently located ticks and numeric labels on both axes. Arrhenius panels require 1000/T and a logarithmic area-resistance axis. Symbols are matched against the sample legend or an explicit This work entry, with a separate SOFC or PCFC context where required. Reported comparison series with citations are excluded. No line interpolation, symmetric-cell division or area conversion is performed.
 

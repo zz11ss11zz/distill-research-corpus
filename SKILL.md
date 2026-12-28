@@ -30,7 +30,9 @@ for review. A numerical match alone cannot justify changing a temperature.
 
 ## Default extraction for a ZIP or directory
 
-Version 1.0.8 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+Version 1.0.9 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+
+Inspect measurements.ivp_evidence for paired visible current density, voltage and power density. Compare the measured power axis with check_jV and any printed reference. Inspect measurements.impedance_evidence for sign, axis units, zoom provenance, isolated symbols and unresolved bands. Do not infer resistance from a plotted arc, assign frequencies to a Nyquist series, replace a marker with a fitted line or interpolate an occlusion. A color fragment may resume after a gap. Respect break_before, bounds and the original pixels.
 
 Check measurements.asr_plot_evidence for source-matched ASR temperature markers, asr_time_series for durability markers, asr_bars for gas categories and curve_evidence for visible ECR and voltage trace estimates. Respect breaks, check the original legend, and keep time, temperature and gas-switch measurements separate. Do not combine alternative readings into additional experimental measurements.
 

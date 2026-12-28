@@ -1,6 +1,11 @@
 # Output contract
 
-## ZIP and directory extraction in 1.0.8
+## ZIP and directory extraction in 1.0.9
+
+* ivp_evidence stores paired visible estimates with axes.current, axes.voltage and axes.power. Each pair has independent values, reading bounds, two native pixel centers and ink_y_px. check_jV is a consistency filter, with residual equal to the power-axis reading minus j × V in that unit. visible_maximum identifies the selected pair by zero-based pair_index and labels an endpoint separately. A unique printed reference_check preserves its original value and unit. It never replaces a measured point. The normalized absolute difference is relative to the printed reference.
+* impedance_evidence uses kind Nyquist or Bode_phase. Read ordinate using axes.y.quantity, including the sign. Nyquist points have real and real_bounds with no frequency. Phase points keep frequency_Hz and frequency_bounds_Hz. Native pixel coordinates refer to frame_px in the full embedded image. Insets retain parent_frame_px and their own anchors. point_order is image order only. symbol_score ranks shape matches and is not a calibrated probability. A sparse_fragment contains fewer than six accepted locations.
+* visible_bands gives x locations, an ordinate envelope and the observed upper and lower ink intervals. A bounds_only series has no accepted points. Never add band counts to symbol counts. Fitted curves, extrapolated intercepts and ASR estimates are outside this channel. These candidates are excluded from ranking and normalization.
+* For normalized ECR samples, support may indicate adjacent_colors or reappeared. trace.overlap_audit stores the stride, retained and additional sample counts, and distinct blocks. Do not draw lines across break_before. Numeric bounds describe image resolution and calibration alone. Measurements remain traceable by source_sha256, optional supplement_sha256, page or Word image, figure, frame and legend.
 
 * Under measurements, asr_plot_evidence may contain ASR Arrhenius traces. For the new entries, x is 1000/T in reciprocal kelvin and y is log10 of the reported area resistance. Anchors store the visible tick labels. Numeric bounds are in °C and Ω cm² after inverse transformation. Check the cell, time, atmosphere and measured quantity before comparing.
 * asr_time_series keeps discrete stability markers with time_h and time_bounds_h. asr_bars holds categorical atmosphere readings. Both carry source identity and frame geometry. They remain separate from temperature points. A gas switch may have ambiguous markers near it.

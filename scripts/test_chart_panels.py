@@ -63,7 +63,12 @@ class TraceTests(TestCase):
         }
         traces = trace_relaxation(im, (0, 0, 469, 249), axes, entries)
         self.assertEqual(len(traces), 2)
-        self.assertLess(traces[0][1][-1]["time_s"], 245)
+        red = traces[0][1]
+        self.assertGreater(red[-1]["time_s"], 440)
+        self.assertFalse(any(230 <= p["pixel"][0] <= 234 for p in red))
+        self.assertTrue(next(p for p in red if p["pixel"][0] > 234)["break_before"])
+        self.assertTrue(any(p.get("support") == "reappeared" for p in red))
+        self.assertTrue(any(230 <= p["pixel"][0] <= 234 for p in traces[1][1]))
         for entry, points in traces:
             for p in points:
                 x, y0, y1 = p["pixel"]

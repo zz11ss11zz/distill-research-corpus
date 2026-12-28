@@ -1,3 +1,7 @@
+# 1.0.9
+
+The local chart reader handles calibrated current–voltage–power density panels, color-separated ECR fragments, Nyquist symbols and Bode phase markers. It retains independent zoom calibrations, signed ordinates and unresolved band bounds. Power consistency and printed peak comparisons remain separate. Raw chart estimates are excluded from scalar counts and screening. The original reader contract and dependencies are unchanged. The version changes the PDF cache key. Only authorized primary PDFs use the configured reader. Supporting files stay local.
+
 # 1.0.8
 
 Read framed primary-PDF charts locally. Calibrate ASR log and inverse-temperature axes, distinguish study markers from reference legends and keep gas bars and time traces separate. Match visible ECR and cell voltage paths with source pixels, uncertainty and gaps. Preserve earlier SI parsing, avoid fitted-line substitution and retain existing printed observations when chart markers agree. PDF cache identity changes with the engine version.

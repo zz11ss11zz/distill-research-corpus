@@ -1,6 +1,8 @@
 # Experimental measurements
 
-## ZIP and directory extraction in 1.0.8
+## ZIP and directory extraction in 1.0.9
+
+The local reader accepts supported framed I–V–P panels in primary PDFs and title-bound PDF or Word supplements. It requires current density in A or mA per cm², voltage in V and power density in W or mW per cm². Cell labels, sample, temperature and the direction of each printed axis determine the pairing. Each sweep uses visible ink from both ordinates and checks j × V in the plotted units. The relation filters candidates and cannot independently validate them. A visible maximum can miss the true peak near a crossing or an endpoint. Only a unique compatible printed PPD is linked. For normalized relaxation, missing ink remains missing. Separate visible bands may resume across a competitor with an explicit break.
 
 Primary-PDF stability charts can supply visible voltage traces, including vertically aligned cells with a common time axis. ECR curves require a normalized response axis, time in seconds, temperature, and a color legend. The pixel spans are estimates with occlusions left open. They do not supply fitted coefficients or new measured points.
 

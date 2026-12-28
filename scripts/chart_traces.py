@@ -110,13 +110,15 @@ def legend_entries(im, frame, labels, names, kind, target):
 
 
 def trace_relaxation(im, frame, axes, entries):
-    """Take visible column estimates only. Stop where the trace is obscured, without extending its tail."""
+    """Anchor on an unambiguous component and retain separate, visible color bands."""
+    from overlapping_traces import recover_visible
     if len(entries) < 2:
         raise ValueError("unresolved relaxation legend")
     l, t, r, b = frame
     image = im[t : b + 1, l : r + 1]
     h, w = image.shape[:2]
     traces = []
+    masks = []
     for entry in entries:
         mask = color_mask(image, entry["rgb"])
         mask[:3] = mask[-3:] = False
@@ -127,6 +129,7 @@ def trace_relaxation(im, frame, axes, entries):
             end = legend["text_px"][1]
             pad = round(0.032 * h)
             mask[max(0, y - t - pad) : y - t + d + pad, max(0, x - l - 4) : end - l + 6] = False
+        masks.append(mask)
         _, cc, stats, _ = cv2.connectedComponentsWithStats(mask.astype("uint8"))
         options = [
             i
@@ -172,7 +175,7 @@ def trace_relaxation(im, frame, axes, entries):
         if len(samples) < 8:
             raise ValueError("insufficient unambiguous curve pixels")
         result.append((entry, samples))
-    return result
+    return recover_visible(frame,axes,traces,masks,result)
 
 
 def mask_for_trace(im, frame, entry):
