@@ -175,7 +175,7 @@ def sheet_data(ws, entry, docs, mapping, index, issues):
     return []
 
 
-def word_data(path, entry, mapping, index, inventory):
+def word_data(path, entry, mapping, index, inventory, binding=None):
     # XML size / doctype and macro checks are shared with sample discovery.
     docx_text(path)
     with ZipFile(path) as z:
@@ -189,6 +189,9 @@ def word_data(path, entry, mapping, index, inventory):
         for sha, ss in mapping.items()
         if any(entry["sha256"] in s["definition_sources"] for s in ss.values())
     ]
+    if binding is not None:
+        parent = binding.get("parent_sha256")
+        parents = [parent] if parent and (not parents or parents == [parent]) else []
     cap = ""
     out = []
     for el in xml.find("{*}body"):
@@ -416,7 +419,7 @@ def conductivity_bars(pg, text, index):
             )
 
 
-def local_pdf(path, entry, docs, mapping, index, items):
+def local_pdf(path, entry, docs, mapping, index, items, binding=None):
     def normalized_title(s):
         return re.sub(r"[\W_]+", "", normal(s).lower())
 
@@ -425,7 +428,9 @@ def local_pdf(path, entry, docs, mapping, index, items):
         for i in range(len(pdf)):
             pg = pdf[i]
             text = normal(pg.get_textpage().get_text_bounded())
-            if i == 0:
+            if binding is not None:
+                parents = [binding["parent_sha256"]] if binding.get("parent_sha256") else []
+            elif i == 0:
                 header = normalized_title(text[:500])
                 for doc in docs:
                     title = normalized_title(
@@ -460,7 +465,7 @@ def local_pdf(path, entry, docs, mapping, index, items):
                 )
 
 
-def supplements(root, archive, docs, mapping):
+def supplements(root, archive, docs, mapping, bindings=None):
     index = registry(mapping)
     points, inventory, issues = [], [], []
     for entry in archive["entries"]:
@@ -475,11 +480,13 @@ def supplements(root, archive, docs, mapping):
         path = verified(root, entry)
         if path.name.endswith(".pdf.bin"):
             report["status"] = "local_page_inventory_lattice_and_conductivity"
-            points.extend(local_pdf(path, entry, docs, mapping, index, items))
+            points.extend(local_pdf(path, entry, docs, mapping, index, items,
+                                    None if bindings is None else bindings.get(entry["sha256"])))
             continue
         report["status"] = "scanned"
         if path.suffix == ".docx":
-            points.extend(word_data(path, entry, mapping, index, items))
+            points.extend(word_data(path, entry, mapping, index, items,
+                                    None if bindings is None else bindings.get(entry["sha256"])))
         elif path.suffix == ".xlsx":
             inspect_zip(path)
             if EXCLUDE.search(entry["member"]):

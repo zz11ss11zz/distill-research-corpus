@@ -30,6 +30,8 @@ for review. A numerical match alone cannot justify changing a temperature.
 
 ## Default extraction for a ZIP or directory
 
+Version 1.0.7 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+
 Use the bundled SOFC preset unless another catalog is requested. Do not ask for a material list, a formula filename, or a measurement plan. Use Python 3.11/3.12 with requirements-vision.txt installed. Check which PDFs are authorized before running. The signed-in Codex CLI receives primary page images and text unless DISTILL_PDF_READER specifies a local reader. Keep supplements local.
 
 Place papers at the input root, supplements in SI/. Nested PDFs and common SI filenames default to local supplements. Check the input layout and use --pdf-source-list with only authorized root-relative primary paths for nested papers. Explicit lists override PDF classification and exclude every unlisted PDF. Use a fresh output directory. Choose one command.

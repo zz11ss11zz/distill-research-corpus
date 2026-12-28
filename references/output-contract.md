@@ -1,6 +1,11 @@
 # Output contract
 
-## ZIP and directory extraction in 1.0.6
+## ZIP and directory extraction in 1.0.7
+
+* A supporting point carries the primary paper's source_sha256, the supplement_sha256 and a local page or Word locator. A title link proves document identity only. The points are machine candidates. Repeated axes can share a single supporting value with explicit equal_axes and separate linked observations.
+* In measurements.supplement_inventory, binding and parent_sha256 describe the support match. tables_read describes the new local parser's outcomes. measurements.supporting_tables contains XPS peak fits separate from candidate point totals. An inventoried file can yield zero points.
+* For new calibrated panels, measurements.plot_evidence retains frame_px, bitmap or embedded-image identity, axis anchors and per-series trace details. Pixel coordinates refer to the original bitmap. Temperature and value bounds propagate the marker radius plus pixel and calibration residuals. They are not experimental uncertainties. A signal_near_axis_resolution finding means the reading interval reaches zero.
+* A marker's linked_point_id identifies an existing printed point with a compatible reading, or an independent candidate. A marker and its linked point are one observation for counting purposes. Check pending and conflicts for uncertain associations. Associated ECR temperature alone does not populate a missing coefficient temperature. Never promote a machine reading to a verified result based on numerical agreement alone.
 
 The summary counts in-scope records once each. In priority order:
 

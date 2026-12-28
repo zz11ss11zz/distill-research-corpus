@@ -1,6 +1,10 @@
 # Experimental measurements
 
-## ZIP and directory extraction in 1.0.6
+## ZIP and directory extraction in 1.0.7
+
+Local SI matching requires the paper's PDF metadata title in the supplement header, with a unique normalized match. The new reader does not infer identity from a filename. It handles selected English-language Rietveld layouts, including explicit equal axes, uncertainty digits and a Word paragraph immediately following the table. It reads the paired oxygen non-stoichiometry and B-site valence layout, own-work deterioration rows with units and a temperature, and selected XPS area/energy tables. Fitted XPS rows retain the sample and printed numeric pair in table order. Do not infer a chemical state from the binding energy. References, computed vacancy energies and ambiguous phases do not supply experimental points.
+
+The additional raster reader targets framed, regular, discrete symbol series. It recognizes linear temperature in °C against electrical conductivity in S/cm and reciprocal 1000/T against separate Dchem and kchem axes with two arrow directions. It expects supported red/dark swatches, distinguishable marker shapes, legible numeric ticks and a caption containing the source sample. It can also use an embedded Word bitmap linked to its adjacent conductivity caption. Dense traces, open frames, missing labels, continuous spectra, overlapping marks and different color conventions may remain unresolved. Always inspect the figures for omissions.
 
 Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 

@@ -1,3 +1,9 @@
+# 1.0.7
+
+The ZIP and directory entry points now bind supporting PDFs and Word files by a unique paper title. They read supported refinement tables, adjacent Word paragraphs, oxygen non-stoichiometry, average B-site valence, own-work deterioration rates and fitted XPS pairs. The new local plot reader checks tick geometry, units, legends and discrete symbols on supported conductivity and dual ECR panels. It retains the measured pixels, reading bounds and source links. It does not digitize fitted lines.
+
+Profiles and the main records schema are unchanged. Supporting fit rows and plot evidence are additive. New point kinds include lattice_b, lattice_c and B_site_average_valence. Use observation IDs and linked_point_id when comparing evidence. The engine version changes the PDF cache key. A normal run may read the authorized primary PDFs again. Supplements remain local.
+
 # 1.0.6
 
 Existing profiles remain compatible. The reader recipe invalidates prior PDF caches. Consumers of comparison_status must accept the new values described in references/output-contract.md.

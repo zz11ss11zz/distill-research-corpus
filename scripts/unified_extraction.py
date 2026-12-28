@@ -26,7 +26,30 @@ def infer_samples(docs, records):
         observed = set()
         samples = [normal(r["sample"]) for r in records if r["source_sha256"].lower() == sha]
         body = " ".join(normal(p["text"]) for p in doc["pages"])
+        # A fractional site group belongs to the formula, not a sample alias.
+        # Keep it as printed. Never expand it into rounded stoichiometry.
+        grouped = re.compile(r"(\((?:[A-Z][a-z]?){2,}\)\d+/\d+(?:[A-Z][a-z]?\d*)+O\d+)")
+        alias = re.compile(r"\s*(?:[+−–-]\s*[δd])?\s*\(([A-Z][a-zA-Z0-9-]{1,23})\)")
         for i, text in enumerate([*samples, body]):
+            # Variable compositions need the reported parameter as well as the
+            # alias. Do not evaluate the formula or guess x from a label.
+            for variable in re.finditer(
+                    r"([A-Z][a-z]?1[-−]x[A-Z][a-z]?x(?:[A-Z][a-z]?\d*)+O\d+(?:[−-]δ)?)"
+                    r"\s*\(x\s*=\s*(0\.\d+),\s*([A-Z][A-Za-z0-9-]+)\)",text):
+                expr,value,name=variable.groups()
+                formula=expr+" (x = "+value+")"
+                src=body.replace("−","-")
+                if (re.search(r"(?<!\w)"+re.escape(name)+r"(?!\w)",body)
+                        and re.search(re.escape(expr.replace("−","-"))+
+                                      r"\s*\(x\s*=\s*(?:[\d.]+,\s*)*"+re.escape(value)+r"(?=[,)])",src)):
+                    definitions[name].add(formula)
+                    observed.add(formula)
+            for m in grouped.finditer(text):
+                label = alias.match(text[m.end():])
+                if label:
+                    definitions[label[1]].add(m[1])
+                    if i < len(samples):
+                        observed.add(m[1])
             for m in FORMULA.finditer(text):
                 formula = m.group()
                 if not composition(formula):
@@ -34,7 +57,7 @@ def infer_samples(docs, records):
                 if i < len(samples):
                     observed.add(formula)
                 suffix = text[m.end():]
-                label = re.match(r"\s*(?:[−–-]\s*δ)?\s*\(([A-Z][a-zA-Z0-9-]{1,23})\)", suffix)
+                label = alias.match(suffix)
                 if label and label[1] not in {"XRD", "SEM", "EIS", "SOFC", "TGA", "ECR", "TEM"}:
                     definitions[label[1]].add(formula)
         labels = {}
@@ -56,7 +79,7 @@ def infer_samples(docs, records):
     registry = defaultdict(set)
     for entries in mapping.values():
         for label, entry in entries.items():
-            registry[label].add(composition(entry["formula"]))
+            registry[label].add(composition(entry["formula"]) or entry["formula"])
     for sha, entries in mapping.items():
         for label in list(entries):
             if len(registry[label]) > 1:
@@ -76,10 +99,23 @@ def recover(root, archive, docs, batch):
             page["text"] = re.sub(r"\uf057(?=\s*cm)", "Ω", page["text"])
     mapping, pending = infer_samples(docs, batch["records"])
     asr = collect(root, archive, docs, batch, inferred=(mapping, pending))
-    tables, inventory, issues = supplements(root, archive, docs, mapping)
+    from sofc_si import extract_support
+    support = extract_support(root, archive, docs, mapping)
+    tables, inventory, issues = supplements(root, archive, docs, mapping, support["audit"])
+    for p in support["points"]:
+        if not any(all(p.get(k)==old.get(k) for k in
+                   ("supplement_sha256","sample","kind","unit","value","locator","temperature_C")) for old in tables):
+            tables.append(p)
+    issues.extend(support["pending"])
+    for item in inventory:
+        item.update(support["audit"].get(item.get("sha256"), {}))
     plots, missing = property_plots(root, docs, mapping)
-    recovered = assemble(asr, batch, docs, plots, tables, inventory, issues + missing,
+    from marker_panels import read_panels
+    recovered_panels, diagnostics = read_panels(root, docs, mapping, support, plots)
+    recovered = assemble(asr, batch, docs, plots, tables, inventory, issues + missing + diagnostics,
                          example_protocols(root, archive, mapping))
+    from marker_panels import reconcile_panels
+    reconcile_panels(recovered, recovered_panels, mapping)
     # Keep each source observation once. Linked plot/table evidence supplements its record.
     by_id = {r["observation_id"]: r for r in batch["records"]}
     links = defaultdict(list)
@@ -96,6 +132,7 @@ def recover(root, archive, docs, batch):
     extra = [p["id"] for p in recovered["points"] if not p.get("observation_ids")]
     batch["measurements"] = dict(
         scalar_observation_ids=scalar_ids, samples=mapping, unlinked_point_ids=extra,
+        supporting_tables=support["tables"],
         asr_table_evidence=asr["table_evidence"], asr_plot_evidence=asr["plot_evidence"],
         reported_intervals=asr["reported_intervals"],
         **{k: recovered[k] for k in ("points", "author_fitted_components", "activation_energies",

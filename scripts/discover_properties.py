@@ -29,6 +29,8 @@ PROPS = {
     "kchem": "oxygen_surface_exchange_coefficient",
     "conductivity": "electrical_conductivity",
     "lattice_a": "lattice_parameter",
+    "lattice_b": "lattice_parameter",
+    "lattice_c": "lattice_parameter",
     "PPD": "peak_power_density",
     "TEC": "thermal_expansion_coefficient",
     "voltage": "operational_stability",
@@ -58,6 +60,14 @@ PROTOCOL = (
 
 def match_label(record, mapping, index):
     sha = record["source_sha256"].lower()
+    if record["property"]=="peak_power_density" and "|" in record["sample"]:
+        # Use an unambiguous, explicitly identified cathode. Do not mistake
+        # the electrolyte in the stack string for a second cathode.
+        right = record["sample"].rsplit("|",1)[-1]
+        direct = named(right, mapping[sha])
+        if len(direct)==1 and (re.search(r"\bcathode\b",right,re.I)
+                              or (f"({direct[0]})" in right and mapping[sha][direct[0]]["formula"] in compact(right))):
+            return direct[0]
     candidates = set(named(record["sample"], mapping[sha]))
     for m in FORMULA.finditer(normal(record["sample"])):
         name = index.get(composition(m[0]))
@@ -200,6 +210,8 @@ def include_printed(strict, points, add):
         q = row["quantity"]
         kind = {
             "lattice_parameter_a": "lattice_a",
+            "lattice_parameter_b": "lattice_b",
+            "lattice_parameter_c": "lattice_c",
             "oxygen_nonstoichiometry_delta": "delta",
             "peak_power_density": "PPD",
             "thermal_expansion_coefficient": "TEC",
@@ -216,6 +228,10 @@ def include_printed(strict, points, add):
         ):
             kind = "D_bulk"
         basis = str(row["conditions"].get("quantity_basis", "")).lower()
+        if q=="oxygen_diffusion_coefficient" and re.search(r"\bd\s*chem\b",basis):
+            kind="Dchem"
+        if q=="oxygen_surface_exchange_coefficient" and re.search(r"\bk\s*chem\b",basis):
+            kind="kchem"
         if "tracer" in basis:
             kind = {"oxygen_diffusion_coefficient": "D_tracer",
                     "oxygen_surface_exchange_coefficient": "k_tracer"}.get(q, kind)
@@ -239,8 +255,9 @@ def include_printed(strict, points, add):
         same = [
             p
             for p in points
-            if kind == "lattice_a"
-            and p["kind"] == kind
+            if kind in {"lattice_a","lattice_b","lattice_c"}
+            and (p["kind"] == kind or (p["kind"].startswith("lattice_") and
+                 kind[-1] in p["conditions"].get("equal_axes",[])))
             and p["source_sha256"] == hit["source_sha256"]
             and p["sample"] == hit["sample"]
             and p["temperature_C"] == hit["temperature_C"]
@@ -250,6 +267,7 @@ def include_printed(strict, points, add):
         ]
         if len(same) == 1:
             same[0].setdefault("corroborating_reports", []).append(hit)
+            same[0].setdefault("observation_ids", []).append(row["observation_id"])
         else:
             add(hit)
 
@@ -319,7 +337,7 @@ def assemble(asr, batch, docs, series, tables, inventory, issues, examples):
         p.setdefault("unit", UNITS.get(kind))
         p.update(
             id="m-" + digest(p)[:20],
-            formula=catalog[name],
+            formula=mapping[p["source_sha256"]].get(name, {}).get("formula", catalog[name]),
             source_role="target_paper"
             if name in mapping[p["source_sha256"]]
             else "same_composition_other_paper",
