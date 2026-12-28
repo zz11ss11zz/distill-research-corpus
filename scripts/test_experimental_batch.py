@@ -35,6 +35,48 @@ class BatchTests(unittest.TestCase):
         self.reading = {"coverage": [{"source_sha256": self.sha, "property": "conductivity", "status": "reported"}],
                         "records": [self.record]}
 
+    @patch("pdf_semantic_reader.read_paper")
+    def test_comparison_audit(self, reader):
+        path = self.output / "documents.json"
+        docs = json.loads(path.read_text())
+        quotes = [f"A12 measured {v} S/cm at 650 °C in air." for v in (21, 22)]
+        docs[0]["pages"][0]["text"] = " ".join(quotes)
+        path.write_text(json.dumps(docs))
+        def candidate(i):
+            loc = dict(page=1, text=quotes[i])
+            return dict(self.record, sample="A12", value=21+i, evidence=[loc],
+                        measurement_evidence=loc, role_evidence=loc,
+                        conditions=dict(temperature_C=650, atmosphere="air"))
+        def check(*rows):
+            reader.return_value = dict(self.reading, records=list(rows))
+            payload = self.run_batch(force=True)
+            self.assertNotRegex(json.dumps(payload), r'"needs_[a-z]+"')
+            for path in (self.output / ".pdf_reading_cache").glob("*.json"):
+                self.assertNotIn("requires_verification", path.read_text(encoding="utf-8"))
+            for record in payload["records"]:
+                self.assertIn(record["comparison_status"], record["check_results"])
+            return payload["summary"]
+        self.assertEqual(check(candidate(0))["by_comparison_status"], {"auto_verified": 1})
+        default = dict(candidate(0), comparison_status="requires_verification", verification_status="machine_candidate")
+        self.assertEqual(check(default)["by_comparison_status"], {"auto_verified": 1})
+        self.assertEqual(check(dict(default, review_reason="suspect label"))["by_comparison_status"],
+                         {"reader_reported_issue": 1})
+        missing = candidate(0)
+        del missing["conditions"]["atmosphere"]
+        self.assertEqual(check(missing)["by_comparison_status"], {"conditions_missing": 1})
+        paraphrase = check(dict(missing, result_kind="qualitative", value="porous"))
+        self.assertEqual(paraphrase["by_comparison_status"], {"conditions_missing": 1})
+        self.assertEqual(paraphrase["by_review_reason"], {"qualitative_grounding": 1})
+        self.assertEqual(check(candidate(0), candidate(1))["by_comparison_status"], {"source_conflict": 2})
+        for changes, status in [(dict(value=210), "value_unmatched"),
+                                (dict(comparison_status="requires_verification"), "reader_requested_review"),
+                                (dict(comparability_status="requires_verification"), "reader_requested_review"),
+                                (dict(requires_verification=True), "reader_requested_review"),
+                                (dict(review_reasons=["unresolved specimen"]), "reader_reported_issue")]:
+            result = check(dict(candidate(0), **changes))
+            self.assertEqual(result["by_comparison_status"], {status: 1})
+            self.assertTrue(result["by_review_reason"])
+
     def run_batch(self, **options):
         return run_batch(self.root, self.output, self.manifest, **options)
 
@@ -45,7 +87,8 @@ class BatchTests(unittest.TestCase):
         result = self.run_batch()
         self.assertEqual(result["summary"]["record_count"], 1)
         row = result["records"][0]
-        self.assertEqual(row["comparison_status"], "needs_review")
+        self.assertEqual(row["comparison_status"], "source_quote_unmatched")
+        self.assertEqual(row["check_results"], ["source_quote_unmatched", "conditions_missing"])
         self.assertEqual(row["missing_conditions"], ["atmosphere"])
         self.assertEqual([e["page"] for e in row["evidence"]], [1, 2])
         self.assertEqual(self.run_batch()["summary"]["sources_reused"], 1)
@@ -83,7 +126,7 @@ class BatchTests(unittest.TestCase):
         reader.return_value = self.reading
         row = self.run_batch()["records"][0]
         self.assertEqual(row["missing_conditions"], ["sample_identity", "unit"])
-        self.assertEqual(row["comparison_status"], "needs_review")
+        self.assertEqual(row["comparison_status"], "source_quote_unmatched")
 
     @patch("pdf_semantic_reader.read_paper")
     def test_export_separates_role_evidence_and_test_configuration(self, reader):
@@ -109,7 +152,7 @@ class BatchTests(unittest.TestCase):
                          [["non_target_material_role"], ["author_inference"]])
         self.assertEqual([r["scope_reasons"] for r in result["pending_scope"]],
                          [["measurement_subject_role"], ["measurement_evidence"]])
-        self.assertEqual(result["summary"]["by_comparison_status"], {"needs_review": 3})
+        self.assertEqual(result["summary"]["by_comparison_status"], {"source_quote_unmatched": 3})
         self.assertEqual(result["coverage"][0]["in_scope_count"], 3)
         self.assertEqual(reader.call_args.kwargs["scope"], rules["experimental_scope"])
         # Configuring a different material system must invalidate old admission decisions.

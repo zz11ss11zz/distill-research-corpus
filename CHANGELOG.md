@@ -1,3 +1,9 @@
+# 1.0.6
+
+Existing profiles remain compatible. The reader recipe invalidates prior PDF caches. Consumers of comparison_status must accept the new values described in references/output-contract.md.
+
+Report concrete check results in place of a generic review flag. Keep all missing fields and reasons, including those for records with multiple findings. Context checks now use has_context_gaps and locator_unmatched. Unresolved measurement pairings use pairing_unresolved. Report reason and missing-field counts. Check qualitative quotes and numeric atmosphere labels. Older results require reprocessing to receive these statuses.
+
 # 1.0.5
 
 ## ZIP and directory extraction in 1.0.5

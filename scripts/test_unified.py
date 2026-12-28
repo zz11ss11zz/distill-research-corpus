@@ -48,6 +48,9 @@ class UnifiedTests(unittest.TestCase):
                 read.assert_called_once()
                 self.assertEqual([x.name for x in output.iterdir()], ["experimental_results.json"])
                 data = json.loads((output / "experimental_results.json").read_text("utf8"))
+                self.assertNotRegex(json.dumps(data), r'"needs_[a-z]+"')
+                self.assertEqual(sum(data["summary"]["by_comparison_status"].values()), len(data["records"]))
+                self.assertIn("check_results", data["records"][0])
                 self.assertEqual(data["records"][0]["source_path"], "Ordinary article.pdf")
                 self.assertEqual(sum(e["role"] == "supplement" for e in data["sources"]), 3)
                 m = data["measurements"]

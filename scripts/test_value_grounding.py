@@ -4,6 +4,12 @@ from value_grounding import grounding_issues
 
 
 class ValueGroundingTests(unittest.TestCase):
+    def test_mismatched_atmosphere_and_negative_statement(self):
+        self.assertIn("atmosphere_grounding", self.check_claim(
+            "A12 measured 21 S/cm at 640 °C in argon.", conditions={"atmosphere": "air"}))
+        self.assertIn("qualitative_grounding", self.check_claim(
+            "A12 was not porous.", result_kind="qualitative", value="porous"))
+
     def check_claim(self, quote, *, source=None, page=1, temperature=640, **override):
         record = dict(page=1, result_kind="scalar", value=21, unit="S/cm", sample="A12",
                       conditions={"temperature_C": temperature},

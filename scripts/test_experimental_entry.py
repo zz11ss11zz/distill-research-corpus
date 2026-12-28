@@ -114,10 +114,10 @@ class PublicEntryTests(unittest.TestCase):
                 steps = payload["preparation_steps"]
                 self.assertEqual([s["sample"] for s in steps], ["LaFeO3 powder", "LaFeO3 electrode"])
                 self.assertEqual([s["sample"] for s in payload["test_preparation_steps"]], ["LaFeO3 section"])
-                self.assertTrue(all(s["status"] == "needs_review" and s["source_sha256"] for s in steps))
+                self.assertTrue(all(s["status"] == "preparation_fields_missing" and s["source_sha256"] for s in steps))
                 self.assertEqual(len(payload["records"]), 1)
                 row = payload["records"][0]
                 self.assertEqual((row["value"], row["page"], row["conditions"]["temperature_C"]), (28, 1, 640))
-                self.assertEqual(row["comparison_status"], "needs_review")
+                self.assertEqual(row["comparison_status"], "sample_pairing_unconfirmed")
                 self.assertEqual(row["missing_conditions"], ["atmosphere"])
                 self.assertEqual(row["evidence"][0]["page"], 1)

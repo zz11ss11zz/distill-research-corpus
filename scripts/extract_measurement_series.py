@@ -259,7 +259,7 @@ def read_components(path, cfg, sample):
                        "as_printed": token, "unit": cfg["unit"], "file": path.name,
                        "file_sha256": cfg["sha256"], "locator": cfg["caption"], "row": row_no,
                        "grid_column": j+1, "acquisition": "author_fitted_component",
-                       "conditions": cfg["conditions"], "comparison_status": "needs_review"})
+                       "conditions": cfg["conditions"], "comparison_status": "comparison_not_assessed"})
     keys = {(p["temperature_C"],p["component"]) for p in points}
     check(len(keys)==len(points) and keys=={(t,c) for t in {p["temperature_C"] for p in points} for c in cfg["components"]},
           "Incomplete or duplicate component pairs")
@@ -369,7 +369,7 @@ def compile_series(plan, result, root, batch):
             for p in printed+table_rows+markers+pending:
                 p.update(unit=cfg["unit"], sample=cfg["sample"], property=cfg["property"],
                          measured_quantity=cfg["quantity"],source_sha256=src["sha256"],
-                         comparison_status="needs_review", normalization_applied=False,
+                         comparison_status="comparison_not_assessed", normalization_applied=False,
                          normalization_required=cfg["normalization_required"], ranking_eligible=False)
                 p["verification_status"]="source_located_not_human_verified"
                 if "conditions" not in p:

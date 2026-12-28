@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from corpus_profile import load_profile, local_path, master_paths
-from evidence_audit import bind_conclusions, write_atomic
+from evidence_audit import AUDIT_VERSION, bind_conclusions, write_atomic
 
 
 def main():
@@ -42,7 +42,7 @@ def main():
         raise ValueError("Binding output must be a separate JSON artifact, never an input/source")
     if destination.exists():
         old = read(destination)
-        if (not isinstance(old, dict) or old.get("schema_version") != "1.0.0"
+        if (not isinstance(old, dict) or old.get("schema_version") not in ("1.0.0", AUDIT_VERSION)
                 or "input_sha256" not in old or not isinstance(old.get("conclusions"), list)):
             raise ValueError("Refusing to overwrite an existing non-binding JSON file")
     result = bind_conclusions(read(input_path), facts, documents, profile, root)

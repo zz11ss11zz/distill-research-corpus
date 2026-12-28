@@ -15,6 +15,12 @@ from corpus_profile import load_profile
 ROOT = Path(__file__).resolve().parents[1]
 
 def main():
+    for base in (ROOT, ROOT / "scripts", ROOT / "references", ROOT / "examples", ROOT / "skills",
+                 ROOT / "agents", ROOT / "docs", ROOT / ".github"):
+        for path in (base.glob("*") if base == ROOT else base.rglob("*")):
+            if path.is_file() and "__pycache__" not in path.parts:
+                if re.search(rb"needs[_-]review", path.read_bytes(), re.I):
+                    raise ValueError(f"Generic review label in {path.relative_to(ROOT)}")
     for path in ROOT.rglob("*.py"):
         if not any(p in {".git", ".venv", "outputs", "__pycache__"} for p in path.relative_to(ROOT).parts):
             ast.parse(path.read_text(encoding="utf-8"))
@@ -57,10 +63,10 @@ def main():
                     row = properties[key]
                     assert row["result_candidates"] and not row["missing_or_ambiguous"], row
                     assert row["source"]["page"] == 1 and (target / row["source"]["path"]).is_file(), row
-                    assert row["status"] == "needs_review", row
+                    assert row["status"] == "sample_pairing_unconfirmed", row
                 partial = next(r for r in rows if r["source"]["quote"] == "Porosity was 41%.")
                 assert set(partial["missing_or_ambiguous"]) == {"sample_identity", "method", "layer"}, partial
-                assert partial["result_candidates"] == ["41%"] and partial["status"] == "needs_review", partial
+                assert partial["result_candidates"] == ["41%"] and partial["status"] == "missing_context", partial
             claims = target / "conclusions.example.json"
             if claims.exists():
                 command = [sys.executable, "-B", str(ROOT / "scripts/bind_research_conclusions.py"),

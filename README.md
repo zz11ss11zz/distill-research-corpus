@@ -3,13 +3,13 @@
 <h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  v1.0.5 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
+  v1.0.6 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Version-1.0.5-22795A" alt="Version 1.0.5" />
+  <img src="https://img.shields.io/badge/Version-1.0.6-22795A" alt="Version 1.0.6" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -34,7 +34,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**[Version 1.0.5](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
+**[Version 1.0.6](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -68,7 +68,7 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
-## ZIP and directory extraction in 1.0.5
+## ZIP and directory extraction in 1.0.6
 
 Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 
@@ -138,7 +138,7 @@ python scripts/evaluate_extraction.py "/path/to/papers/outputs/json/knowledge_di
 
 Use an independently reviewed [reference file](references/output-contract.md#reference-evaluation). The report lists unmatched rows, possible mispairings and unexpected results. Only explicitly exhaustive source/property pairs contribute to precision. Pass `--rates rates.json` for a cost estimate when token usage is available.
 
-The extraction command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. Rows with missing comparison fields carry `needs_review`. For another material system, pass a project profile with `--config`.
+The extraction command writes `outputs/json/knowledge_distillation/experimental_results.json` under the input folder. Each admitted observation identifies its sample, property, conditions and source. Check the measurement basis before comparing results and follow both page references for electrode fabrication and EIS settings. See `check_results` for all findings and `missing_conditions` for missing fields. For another material system, pass a project profile with `--config`.
 
 ### The 17 properties in the SOFC cathode preset
 
@@ -172,7 +172,7 @@ With `--preset sofc`, each paper is checked against every property below. Projec
 | Thermal stability | Phase, microstructural or performance changes linked to heating, a hold, thermal cycling or sustained operation. Examples include transition temperature, degradation rate and cycles to an endpoint. Post-test microscopy with uncertain exposure attribution stays under scope review. | Temperature, duration, atmosphere, load |
 | High-temperature compatibility with YSZ | Reaction or new-phase observations, reaction-layer thickness, reaction-phase fraction or onset temperature in contact with yttria-stabilized zirconia. | Temperature, duration, contacting materials and configuration |
 
-Each experimental record retains the material or specimen, test conditions, physical PDF page and supporting evidence. For example, if a paper reports a symmetric-cell Rp and test temperature but leaves division by two unspecified, the result stays in `records` with `comparison_status=needs_review` and the normalization listed as missing.
+Each experimental record retains the material or specimen, test conditions, physical PDF page and supporting evidence. For example, if a paper reports a symmetric-cell Rp and test temperature but leaves division by two unspecified, the result stays in `records` with `comparison_status=conditions_missing` and the normalization listed as missing.
 
 ### Configure a project profile
 

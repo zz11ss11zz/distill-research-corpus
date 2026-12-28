@@ -59,7 +59,7 @@ def extract_point_series(doc, pages):
             row = found.setdefault(key, {
                 "property": prop, "sample": samples[0], "value": value, "unit": unit, "conditions": conditions,
                 "page": statement.page, "path": doc["path"], "source_sha256": doc["sha256"],
-                "source_locations": [], "evidence": [], "comparability_status": "needs_review",
+                "source_locations": [], "evidence": [], "comparability_status": "comparison_not_assessed",
             })
             row["approximate"] = row.get("approximate", False) or bool(re.search(r"(?:[∼≈~]|about|approximately)$", prefix, re.I))
             row["source_locations"].append(statement.location())

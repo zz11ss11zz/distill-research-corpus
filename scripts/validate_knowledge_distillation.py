@@ -69,7 +69,7 @@ def main() -> None:
         })
         if load(output / "context_checks.json") != expected_checks:
             raise ValueError("Context checks are stale or modified")
-        if statistics["context_facts_needing_review"] != expected_checks["statistics"]["facts_needing_review"]:
+        if statistics["facts_with_context_gaps"] != expected_checks["statistics"]["facts_with_context_gaps"]:
             raise ValueError("Context review count mismatch")
     source_ids = {item["source_id"] for item in documents + datasets}
     assert len(inventory) == statistics["source_file_entries"]

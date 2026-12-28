@@ -79,7 +79,7 @@ class EvidenceAuditTests(unittest.TestCase):
         self.facts[0]["evidence_text"] = "A retained verified summary outside machine text."
         self.facts[0]["verification_status"] = "human_verified"
         checks = build_context_checks(self.facts, self.docs, self.profile)
-        self.assertEqual(checks["records"][0]["locator_status"], "locator_needs_review")
+        self.assertEqual(checks["records"][0]["locator_status"], "locator_unmatched")
         self.assertEqual(checks["records"][0]["verification_status"], "human_verified")
         with self.assertRaises(ValueError):
             self.bind()
@@ -246,7 +246,7 @@ class EvidenceAuditTests(unittest.TestCase):
         direct_anchor = dict(anchor, locator="Table 1, row B")
         payload["measurements"] = [
             {"measurement_id": "estimate", "fact_id": figure["fact_id"], "steps": steps,
-             "pairing": {"status": "needs_review", "conditions": [condition], "reason": "Overlapping A/B curves"}},
+             "pairing": {"status": "pairing_unresolved", "conditions": [condition], "reason": "Overlapping A/B curves"}},
             {"measurement_id": "control", "fact_id": table["fact_id"], "property": "capacity",
              "steps": [step("table", "reported", "180", anchor=direct_anchor)],
              "pairing": {"status": "paired", "sample": "B", "conditions": [condition],
@@ -257,7 +257,7 @@ class EvidenceAuditTests(unittest.TestCase):
         records = read("measurement_evidence.json")["measurements"]
         self.assertEqual([r["measurement_id"] for r in records if r["directly_reported"]], ["control"])
         self.assertTrue(records[0]["includes_graph_estimate"])
-        self.assertEqual(records[0]["pairing"]["status"], "needs_review")
+        self.assertEqual(records[0]["pairing"]["status"], "pairing_unresolved")
         self.assertEqual(records[0]["steps"], steps)
         linked = [link for r in read("property_candidates.json")["records"]
                   for link in r.get("measurement_links", [])]

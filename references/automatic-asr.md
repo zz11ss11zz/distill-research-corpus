@@ -1,6 +1,6 @@
 # ASR recovery
 
-## ZIP and directory extraction in 1.0.5
+## ZIP and directory extraction in 1.0.6
 
 Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 

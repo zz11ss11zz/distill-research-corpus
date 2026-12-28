@@ -1163,7 +1163,7 @@ def main() -> None:
             "unique_sources_by_category": dict(unique_source_category_counts),
             "output_records_by_category": dict(category_counts),
             "master_collection_count": len(master_collections),
-            "context_facts_needing_review": context_checks["statistics"]["facts_needing_review"],
+            "facts_with_context_gaps": context_checks["statistics"]["facts_with_context_gaps"],
             **tabular_statistics,
         },
         "artifacts": {

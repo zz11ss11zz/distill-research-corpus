@@ -43,7 +43,7 @@ class PreparationScopeTests(unittest.TestCase):
         self.assertEqual(unknown["reader_purpose"], "material_preparation")
         self.assertIn("conflicting_preparation_purpose", unknown["missing_fields"])
         incomplete = groups["preparation_steps"][-1]
-        self.assertEqual(incomplete["status"], "needs_review")
+        self.assertEqual(incomplete["status"], "preparation_fields_missing")
         self.assertEqual(incomplete["missing_fields"], ["source_quote", "temperature"])
         self.assertEqual(incomplete["conditions"], rows[-1]["conditions"])
         self.assertEqual(incomplete["quote"], rows[-1]["quote"])

@@ -1,7 +1,7 @@
 """Read each original paper once and publish the validated experimental dataset."""
 from __future__ import annotations
 
-from collections import Counter
+from collections import Counter, defaultdict
 from contextlib import contextmanager
 import hashlib
 from inspect import signature
@@ -21,7 +21,7 @@ from electrode_preparation import bind_reported_electrode_step, reported_electro
 from power_atmosphere import check_power_atmosphere
 from preparation_scope import GROUPS as PREPARATION_GROUPS, classify_steps
 from quantity_contract import anchored, quantity_decision, validate_contract
-from validate_source_reading import validate
+from validate_source_reading import normalize_reader_flags, validate
 from value_grounding import grounding_issues
 
 
@@ -146,6 +146,7 @@ def scope_group(row, scope, pages):
 
 
 def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
+    normalize_reader_flags(reading)
     validate(reading, [doc], targets, candidate_stage=True)
     preparation_groups = classify_steps(reading.get("preparation_steps", []), doc, known, pdf_path=pdf_path)
     protocols = reported_electrode_protocols(preparation_groups["preparation_steps"], doc["pages"])
@@ -181,21 +182,23 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
             missing.extend(more)
         if not known(row["sample"]) or row["sample"].strip().lower() in {"cathode", "anode", "electrode", "sample", "specimen"}:
             missing.append("sample_identity")
-        reasons = []
+        supplied = row.get("review_reasons") or []
+        reasons = list(supplied) if isinstance(supplied, list) else [str(supplied)]
         if screening:
             reasons.append("single_pass_screening")
         if coverage[prop] == "unresolved":
             reasons.append("unresolved_source_attribution")
         if row.get("review_reason"):
             reasons.append(str(row["review_reason"]))
-        if row.get("comparison_status") == "needs_review" or row.get("comparability_status") == "needs_review":
-            reasons.append("reader_requested_review")
+        row.pop("comparison_status", None)
+        row.pop("comparability_status", None)
         row.update(source_sha256=doc["sha256"], source_path=doc["path"], source_id=doc["source_id"],
                    scope_decision={"records": "in_scope", "pending_scope": "pending", "excluded_scope": "excluded"}[group],
                    scope_reasons=scope_reasons,
                    missing_conditions=sorted(set(missing)), review_reasons=reasons,
-                   verification_status="machine_read_from_original_pdf",
-                   comparison_status="needs_review" if group != "records" or missing or reasons else "conditions_present")
+                   verification_status="machine_read_from_original_pdf")
+        if group != "records":
+            row["comparison_status"] = group
         # Merge repeat mentions only when every scientific qualifier agrees.
         ignored = {"page", "evidence", "source_locations", "observation_id", "role_evidence",
                    "measurement_evidence", "quantity_evidence", "value_evidence"}
@@ -211,7 +214,6 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
         issues = grounding_issues(row, source_pages)
         if issues:
             row["review_reasons"] = sorted(set(reasons + issues))
-            row["comparison_status"] = "needs_review"
         locations = list(row["evidence"])
         locations = [loc if isinstance(loc, dict) else {"page": row["page"], "text": loc} for loc in locations]
         for field in ("role_evidence", "measurement_evidence", "quantity_evidence", "value_evidence"):
@@ -227,7 +229,6 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
         if key in merged:
             previous = merged[key][1]
             if issues:
-                previous["comparison_status"] = "needs_review"
                 previous["review_reasons"] = sorted(set(previous["review_reasons"] + issues))
             for loc in locations:
                 if loc not in merged[key][1]["evidence"]:
@@ -240,6 +241,7 @@ def classify(reading, doc, targets, scope, *, pdf_path=None, screening=False):
     for group, row in merged.values():
         result[group].append(row)
         counts[group][row["property"]] += 1
+    verify_records(result["records"])
     result["coverage"] = []
     for original in reading["coverage"]:
         prop = original["property"]
@@ -280,6 +282,52 @@ def refresh_generations(cache, recipe, papers, force, run_id):
         generations.update({doc["sha256"].lower(): run_id for doc in papers})
         write_atomic(path, generations)
     return generations
+
+
+CHECK_RESULTS = {
+    "competing_scalar_values": "source_conflict",
+    "unresolved_source_attribution": "source_attribution_unresolved",
+    "source_value_anchor": "source_quote_unmatched",
+    "value_grounding": "value_unmatched",
+    "unit_grounding": "unit_unmatched",
+    "sample_value_pairing": "sample_pairing_unconfirmed",
+    "ambiguous_value_pairing": "value_pairing_ambiguous",
+    "bound_grounding": "bound_unmatched",
+    "temperature_grounding": "temperature_unmatched",
+    "atmosphere_grounding": "atmosphere_unmatched",
+    "qualitative_grounding": "qualitative_quote_unmatched",
+    "single_pass_screening": "single_pass_screening",
+    "reader_requested_review": "reader_requested_review",
+}
+
+
+def verify_records(rows):
+    """Check competing scalar readings within a paper after merging restatements."""
+    groups = defaultdict(list)
+    for row in rows:
+        if row["result_kind"] == "scalar" and not row["missing_conditions"]:
+            key = digest([row.get(k) for k in (
+                "source_sha256", "property", "sample", "unit", "conditions",
+                "measurement_subject_role", "evidence_type", "quantity_basis", "component")])
+            groups[key].append(row)
+    for group in groups.values():
+        if len({r["value"] for r in group}) > 1:
+            for row in group:
+                row["review_reasons"].append("competing_scalar_values")
+    for row in rows:
+        reasons = row["review_reasons"]
+        # Keep all findings. Select one stable primary result for additive totals.
+        findings = [label for code, label in CHECK_RESULTS.items() if code in reasons]
+        if any(code not in CHECK_RESULTS for code in reasons):
+            findings.append("reader_reported_issue")
+        if row["missing_conditions"]:
+            findings.append("conditions_missing")
+        status = findings[0] if findings else "auto_verified"
+        if row["missing_conditions"] and set(reasons) <= {"qualitative_grounding"}:
+            status = "conditions_missing"
+        row["check_results"] = findings or [status]
+        row["comparison_status"] = status
+        row["automatic_check"] = "passed" if status == "auto_verified" else "unresolved"
 
 
 def read_document(doc, root, cache, recipe, targets, scope, force, reader, verification="strict",
@@ -429,7 +477,9 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                            workers=schedule.peak, verification=verification, reading_seconds=round(monotonic() - started, 3),
                            pending_scope_count=len(groups["pending_scope"]), excluded_scope_count=len(groups["excluded_scope"]),
                            preparation_counts={k: len(v) for k, v in prep.items()},
-                           by_comparison_status=Counter(row["comparison_status"] for row in rows))
+                           by_comparison_status=Counter(row["comparison_status"] for row in rows),
+                           by_review_reason=Counter(reason for row in rows for reason in set(row["review_reasons"])),
+                           by_missing_condition=Counter(field for row in rows for field in row["missing_conditions"]))
             summary["review"] = usage_summary(reports.values())
             payload = {**state, "status": "complete", "profile_sha256": scope["profile_sha256"],
                        "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage,

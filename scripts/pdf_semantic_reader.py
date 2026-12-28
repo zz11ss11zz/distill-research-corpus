@@ -14,7 +14,7 @@ from random import uniform
 from evidence_audit import digest, write_atomic
 from reader_audit import changes, error_category, event_usage, reader_settings
 from review_plan import apply_review, make_plan
-from validate_source_reading import validate
+from validate_source_reading import normalize_reader_flags, validate
 from electrode_preparation import apply_preparations, electrode_preparations
 
 
@@ -86,6 +86,10 @@ missing_conditions (array; name missing, unresolved or contradictory comparison 
 evidence (array of {page,text}; identify original table/figure, row/column or short supporting
 phrase, including separate method anchors). Include a short verbatim passage with the sample,
 value, unit and temperature when printed together. For tables retain the row and column headings.
+Include value_evidence {page,text} when available. Copy the exact supporting sentence
+including the gas label if present. Keep table coordinates separate from literal quotes.
+For qualitative results retain original wording, negation and sample labels. Do not
+assign comparison_status by default. Use review_reason for a concrete unresolved issue.
 Use no guessed formula, unit, condition or value.
 For a printed number whose unit cannot be established, preserve its literal value and mark unit
 unresolved; do not invent a physical unit. Coverage must contain exactly one row per catalog key,
@@ -530,6 +534,7 @@ def select_batch_pages(result, first, last, page_count):
 
 
 def _checked(result, sha, targets, page_count, first, last):
+    normalize_reader_flags(result)
     for step in result.get("preparation_steps", []):
         if not isinstance(step, dict) or type(step.get("page")) is not int or not first <= step["page"] <= last:
             raise ValueError("Preparation step outside assigned PDF pages")
