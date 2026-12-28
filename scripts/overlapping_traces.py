@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 
 from chart_axes import interval
+from trace_visibility import resolve_contacts
 
 
 def fragments(mask, anchor, occupied, stroke):
@@ -128,4 +129,4 @@ def recover_visible(frame, axes, traces, masks, result):
             ),
         )
         output.append((entry, [samples[x] for x in sorted(samples)]))
-    return output
+    return resolve_contacts(frame, axes, masks, output)

@@ -30,7 +30,9 @@ for review. A numerical match alone cannot justify changing a temperature.
 
 ## Default extraction for a ZIP or directory
 
-Version 1.0.9 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+For dense spectra inspect point.separation and any previous_pixel before counting changes. Use one symbol per accepted center. Keep visibility.partial_ink bounds and conditional visibility.occlusions outside ECR sample counts. A flattened raster can lose an entire series. Inspect pending for unresolved legends. For pdf_path_vertices verify page_object_index, page_xy_pt, vertex_index and the independently rendered path. Drawing vertices and reading intervals remain chart evidence outside screening.
+
+Version 1.1.0 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
 
 Inspect measurements.ivp_evidence for paired visible current density, voltage and power density. Compare the measured power axis with check_jV and any printed reference. Inspect measurements.impedance_evidence for sign, axis units, zoom provenance, isolated symbols and unresolved bands. Do not infer resistance from a plotted arc, assign frequencies to a Nyquist series, replace a marker with a fitted line or interpolate an occlusion. A color fragment may resume after a gap. Respect break_before, bounds and the original pixels.
 

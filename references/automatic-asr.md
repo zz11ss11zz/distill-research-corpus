@@ -1,6 +1,8 @@
 # ASR recovery
 
-## ZIP and directory extraction in 1.0.9
+## ZIP and directory extraction in 1.1.0
+
+For crowded disks, template matches are supplemented by compact reflections calibrated against the swatch or opposed outer rims in the legend color. The reader looks for repeated independent features to distinguish ribbons and drawing annotations. Neighboring bright maxima may qualify as separate reflections when a darker pixel in the same color separates them. Near the resolution limit some disks remain inseparable. Inspect the original image even when a match is strong. Disk bounds, color bands, corrected centers and repeated zoom views never add to ASR totals.
 
 Nyquist and Bode phase evidence are in measurements.impedance_evidence. Check the sign in axes.y.quantity and the printed Ω or Ω cm² unit before comparing panels. The reader prefers one independently calibrated view of each series, excludes unresolved overlays and keeps purely bounded bands separate. A Nyquist image alone does not supply pointwise frequencies, fitted circuit parameters or ASR. No arc diameter, area normalization or symmetric-cell factor is applied.
 

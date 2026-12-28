@@ -109,16 +109,19 @@ def legend_entries(im, frame, labels, names, kind, target):
     return entries
 
 
-def trace_relaxation(im, frame, axes, entries):
+def trace_relaxation(im, frame, axes, entries, unresolved=None):
     """Anchor on an unambiguous component and retain separate, visible color bands."""
     from overlapping_traces import recover_visible
+
     if len(entries) < 2:
         raise ValueError("unresolved relaxation legend")
     l, t, r, b = frame
     image = im[t : b + 1, l : r + 1]
     h, w = image.shape[:2]
     traces = []
+    identified = []
     masks = []
+    layers = []
     for entry in entries:
         mask = color_mask(image, entry["rgb"])
         mask[:3] = mask[-3:] = False
@@ -129,15 +132,42 @@ def trace_relaxation(im, frame, axes, entries):
             end = legend["text_px"][1]
             pad = round(0.032 * h)
             mask[max(0, y - t - pad) : y - t + d + pad, max(0, x - l - 4) : end - l + 6] = False
-        masks.append(mask)
+        layers.append(mask)
+    for entry, mask in zip(entries, layers):
         _, cc, stats, _ = cv2.connectedComponentsWithStats(mask.astype("uint8"))
         options = [
             i
             for i, (x, y, dx, dy, n) in enumerate(stats[1:], 1)
             if x < w * 0.09 and dx > w * 0.18 and dy > h * 0.18 and n > dx * 0.8
         ]
+        if not options:
+            # A hidden prefix is left open. Use a unique, long exposed suffix
+            # only when it emerges against an independently colored track.
+            for i, (x, y, dx, dy, n) in enumerate(stats[1:], 1):
+                if not (x >= 0.09 * w and x + dx > 0.90 * w and dx > 0.12 * w and dy > 0.13 * h and n > dx):
+                    continue
+                first = np.flatnonzero(cc[:, x] == i)
+                if not len(first):
+                    continue
+                contacts = 0
+                for other in layers:
+                    if other is mask:
+                        continue
+                    lo, hi = max(0, int(first[0]) - 4), int(first[-1]) + 5
+                    if other[lo:hi, x - 2 : x + 1].any(0).all() and other[:, :x].any(0).sum() > 0.7 * x:
+                        contacts += 1
+                if contacts == 1:
+                    options.append(i)
+            if len(options) == 1:
+                entry = dict(
+                    entry, origin_visibility="unobserved", first_ink_x_px=int(stats[options[0], 0] + l)
+                )
         if len(options) != 1:
-            raise ValueError("continuous trace not uniquely visible from start")
+            if unresolved is not None:
+                unresolved.append(dict(trace=entry, reason="no unique visible origin for this ECR stroke"))
+            continue
+        identified.append(entry)
+        masks.append(mask)
         component = cc == options[0]
         spans = {}
         for x in np.where(component.any(axis=0))[0]:
@@ -147,7 +177,10 @@ def trace_relaxation(im, frame, axes, entries):
             spans[int(x)] = (int(yy[0]), int(yy[-1]))
         traces.append(spans)
     result = []
-    for entry, spans in zip(entries, traces):
+    if not identified:
+        raise ValueError("continuous trace not uniquely visible from start")
+    retained = []
+    for idx, (entry, spans) in enumerate(zip(identified, traces)):
         step = max(1, math.ceil(w / 180))
         samples = []
         previous = None
@@ -173,9 +206,14 @@ def trace_relaxation(im, frame, axes, entries):
             )
             previous = x
         if len(samples) < 8:
-            raise ValueError("insufficient unambiguous curve pixels")
+            if unresolved is not None:
+                unresolved.append(dict(trace=entry, reason="insufficient unambiguous curve pixels"))
+            continue
+        retained.append(idx)
         result.append((entry, samples))
-    return recover_visible(frame,axes,traces,masks,result)
+    if not result:
+        raise ValueError("insufficient unambiguous curve pixels")
+    return recover_visible(frame, axes, [traces[i] for i in retained], [masks[i] for i in retained], result)
 
 
 def mask_for_trace(im, frame, entry):

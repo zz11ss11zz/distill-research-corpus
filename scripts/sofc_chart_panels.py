@@ -162,7 +162,7 @@ def _gas_state(ctx, caption, series):
                 p["gas_phase"] = "initial_air" if x < left else match[1] if x < right else "return_to_air"
 
 
-def read_frame(meta, im, bb, kind, axes, labels, options, names, ocr):
+def read_frame(meta, im, bb, kind, axes, labels, options, names, ocr, issues=None, paths=None):
     section, ctx = select_section(options, kind, labels, im, bb)
     ctx["caption"] = section["caption"]
     target = panel_context(section, kind, im, bb, labels, names, axes, ctx)
@@ -183,7 +183,16 @@ def read_frame(meta, im, bb, kind, axes, labels, options, names, ocr):
             if any(e["sample"] not in valid for e in entries):
                 raise ValueError("legend not confirmed by caption")
         if kind == "ecr":
-            series = trace_relaxation(im, bb, axes, entries)
+            missing = []
+            if paths is not None:
+                from vector_ecr import path_series
+
+                series = path_series(im, bb, axes, entries, paths)
+            else:
+                series = trace_relaxation(im, bb, axes, entries, unresolved=missing)
+            if issues is not None:
+                for issue in missing:
+                    issues.append(dict(meta, frame_px=list(bb), figure=section["figure"], **issue))
         else:
             series = mark_values(im, bb, axes, entries, target, kind)
     results = []
@@ -203,6 +212,8 @@ def read_frame(meta, im, bb, kind, axes, labels, options, names, ocr):
             )
             if pair and el in (pair[1], pair[2]):
                 conditions["atmosphere"] = pair[3] if el == pair[1] else pair[4]
+        entry = dict(entry)
+        visibility = entry.pop("visibility", None)
         record = dict(base, trace=entry, sample=entry["sample"], conditions=conditions)
         if kind == "ecr":
             if "temperature_C" not in conditions:
@@ -210,6 +221,10 @@ def read_frame(meta, im, bb, kind, axes, labels, options, names, ocr):
             record.update(
                 kind="normalized_ECR", unit="1", acquisition="visible_curve_estimate", samples=values
             )
+            if visibility is not None:
+                record["visibility"] = visibility
+            if paths is not None:
+                record["acquisition"] = "pdf_path_vertices"
         else:
             record.update(
                 kind="ASR",
@@ -241,6 +256,38 @@ def gather(root, docs, mapping, asr):
                 if not any(options.values()):
                     continue
                 panels = list(bitmap_panels(page))
+                if len(options["ecr"]) == 1 and not panels:
+                    from vector_ecr import frames, text_axes
+
+                    for im, bb, labels, paths, spatial in frames(page):
+                        meta = dict(source_sha256=sha, page=j + 1, **spatial)
+                        try:
+                            try:
+                                axes = text_axes(im, bb, labels)
+                            except ValueError:
+                                if reader is None:
+                                    reader = RapidOCR(intra_op_num_threads=2, inter_op_num_threads=1)
+                                labels = read_labels(im, bb, reader)
+                                found, axes = calibrate(im, bb, labels, reader)
+                                if found != "ecr":
+                                    raise ValueError("vector chart is not a calibrated ECR panel")
+                            out["curves"].extend(
+                                read_frame(
+                                    meta,
+                                    im,
+                                    bb,
+                                    "ecr",
+                                    axes,
+                                    labels,
+                                    options["ecr"],
+                                    mapping[sha],
+                                    reader,
+                                    out["issues"],
+                                    paths,
+                                )
+                            )
+                        except ValueError as exc:
+                            out["issues"].append(dict(meta, frame_px=list(bb), reason=str(exc)))
                 for idx, im, bb in panels:
                     if bb[2] - bb[0] < 260 or bb[3] - bb[1] < 200:
                         continue
@@ -276,7 +323,16 @@ def gather(root, docs, mapping, asr):
                         if not options[kind]:
                             continue
                         data = read_frame(
-                            meta, im, bb, kind, axes, labels, options[kind], mapping[sha], reader
+                            meta,
+                            im,
+                            bb,
+                            kind,
+                            axes,
+                            labels,
+                            options[kind],
+                            mapping[sha],
+                            reader,
+                            out["issues"],
                         )
                         out["curves" if kind == "ecr" else kind].extend(data)
                     except ValueError as exc:

@@ -147,6 +147,21 @@ def recover(root, archive, docs, batch):
         reported_intervals=asr["reported_intervals"],
         **{k: recovered[k] for k in ("points", "author_fitted_components", "activation_energies",
                                     "supplement_inventory", "plot_evidence", "conflicts", "pending")})
+    curves = charts["curves"]
+    proof = [point["separation"] for group in impedance for point in group["points"] if "separation" in point]
+    batch["summary"].update(
+        separated_impedance_symbols=sum("previous_pixel" not in p for p in proof),
+        recentered_impedance_symbols=sum("previous_pixel" in p for p in proof),
+        impedance_bands_without_symbol=sum(
+            not band.get("intersecting_symbols") for group in impedance for band in group.get("visible_bands", [])
+        ),
+        ecr_partial_bounds=sum(len(s.get("visibility", {}).get("partial_ink", [])) for s in curves),
+        ecr_occlusions=sum(len(s.get("visibility", {}).get("occlusions", [])) for s in curves),
+        ecr_rendered_path_vertices=sum(
+            len(s["samples"]) for s in curves if s.get("acquisition") == "pdf_path_vertices"
+        ),
+        ecr_covered_path_vertices=sum(s["trace"].get("covered_vertices", 0) for s in curves),
+    )
     batch["summary"].update(asr_chart_markers=sum(len(s["points"]) for s in charts["arrhenius"]),
                             asr_time_markers=sum(len(s["points"]) for s in charts["stability"]),
                             asr_bars=sum(len(s["points"]) for s in charts["bars"]),

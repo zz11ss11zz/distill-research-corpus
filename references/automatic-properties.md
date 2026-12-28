@@ -1,6 +1,8 @@
 # Experimental measurements
 
-## ZIP and directory extraction in 1.0.9
+## ZIP and directory extraction in 1.1.0
+
+Normalized ECR in a flattened image can lose the covered stroke entirely. Retain only independently visible estimates, the exposed edge intervals and the distinct conditional envelopes. An isolated suffix requires an identifiable, extended return in its own color against another stroke. On a primary PDF page without a competing bitmap panel, the vector reader can recover a unique normalized ECR panel from opaque, singly stroked top-level polylines. It checks the legend, time in seconds, marked axes and each path's paint after temporarily hiding overlying paths in memory. It restores the paint state without saving the PDF. Ambiguous color matches, dashed or unpainted paths, unsupported clip geometry, curve control points and duplicate paths do not qualify.
 
 The local reader accepts supported framed I–V–P panels in primary PDFs and title-bound PDF or Word supplements. It requires current density in A or mA per cm², voltage in V and power density in W or mW per cm². Cell labels, sample, temperature and the direction of each printed axis determine the pairing. Each sweep uses visible ink from both ordinates and checks j × V in the plotted units. The relation filters candidates and cannot independently validate them. A visible maximum can miss the true peak near a crossing or an endpoint. Only a unique compatible printed PPD is linked. For normalized relaxation, missing ink remains missing. Separate visible bands may resume across a competitor with an explicit break.
 

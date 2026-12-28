@@ -5,6 +5,7 @@ import cv2
 import numpy as np
 from chart_axes import interval
 from electrochem_legend import ink_masks
+from dense_markers import separate
 
 
 def template(im, entry):
@@ -156,7 +157,7 @@ def glyph_matches(im, box, entry, mask, diameters):
     return sorted(hit[:4] for hit in selected)
 
 
-def scan(im, box, entries, labels, children=(), parent=None):
+def scan(im, box, entries, labels, children=(), parent=None, evidence=None):
     """Use measured legend colors, never the sequence of temperatures, for zoom association."""
     w = box[2] - box[0]
     if parent:
@@ -186,6 +187,17 @@ def scan(im, box, entries, labels, children=(), parent=None):
             scaled = d * w / (parent[2] - parent[0])
             sizes = sorted({max(4, round(f * scaled)) for f in (0.60, 0.80, 1.0, 1.2, 1.38)})
         pts = glyph_matches(im, box, e, mask, sizes)
+        extra, changes = [], {}
+        if not parent or len(pts) >= 3:
+            diameter = int(round(np.median([p[3] for p in pts]))) if parent else d
+            extra = separate(im, box, e, mask, diameter, pts, require_train=True, corrections=changes)
+            if extra is None:
+                extra, pts, changes = [], [], {}
+            for j, (x, y, q, info) in changes.items():
+                pts[j] = (x, y, q, diameter)
+            pts = sorted(pts + [(x, y, score, diameter) for x, y, score, _ in extra])
+        if evidence is not None:
+            evidence.append({(x, y): info for x, y, _, info in extra + list(changes.values())})
         results.append(pts)
     return results
 
@@ -286,11 +298,12 @@ def spectra(im, box, axes, entries, labels, kind, ocr):
     from electrochem_axes import insets, mini_labels, zoom_axes
 
     children = insets(im, box) if kind == "Nyquist" else []
-    primary = scan(im, box, entries, labels, children)
+    primary_proofs = []
+    primary = scan(im, box, entries, labels, children, evidence=primary_proofs)
     choices = {}
     faults = []
 
-    def collect(rows, frame, calibration, annotated):
+    def collect(rows, frame, calibration, annotated, proofs):
         for index in suppress_fit(rows, annotated):
             hits = rows[index]
             if len(hits) < 3:
@@ -317,11 +330,15 @@ def spectra(im, box, axes, entries, labels, kind, ocr):
                 ranking_eligible=False,
                 normalization_applied=False,
             )
+            for point in evidence["points"]:
+                proof = proofs[index].get(tuple(point["pixel"]))
+                if proof:
+                    point["separation"] = proof
             if frame != box:
                 evidence["parent_frame_px"] = list(box)
             choices.setdefault(index, []).append(evidence)
 
-    collect(primary, box, axes, True)
+    collect(primary, box, axes, True, primary_proofs)
     for child in children:
         sub = mini_labels(im, child, ocr)
         try:
@@ -333,7 +350,9 @@ def spectra(im, box, axes, entries, labels, kind, ocr):
             child[0] < x < child[2] and child[1] < y < child[3] and "C" in s and any(c.isdigit() for c in s)
             for x, x2, y, s, score in sub
         )
-        collect(scan(im, child, entries, sub, parent=box), child, zoom, annotated)
+        proofs = []
+        zoom_rows = scan(im, child, entries, sub, parent=box, evidence=proofs)
+        collect(zoom_rows, child, zoom, annotated, proofs)
     output = []
     masks = ink_masks(im, box, entries, children, labels)
     for i, e in enumerate(entries):
@@ -382,6 +401,17 @@ def spectra(im, box, axes, entries, labels, kind, ocr):
         else:
             best = options[0]
         if bands and best["view"] == "main":
+            # Preserve the original color bounds for inspection. A band
+            # intersecting a disk is not an additional marker or a new gap.
+            for band in bands:
+                x = band["x_px"]
+                lo, hi = band["upper_ink_px"][0], band["lower_ink_px"][1]
+                band["intersecting_symbols"] = [
+                    idx
+                    for idx, point in enumerate(best["points"])
+                    for u, v in [point["pixel"]]
+                    if math.hypot(x - u, max(lo - v, 0, v - hi)) <= point["diameter_px"] * 0.5
+                ]
             best["visible_bands"] = bands
         output.append(best)
     return output, faults

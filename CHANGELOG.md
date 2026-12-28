@@ -1,3 +1,7 @@
+# 1.1.0
+
+Separate dense Nyquist and Bode markers by independent rim or highlight evidence and keep the original location when a close pair changes a center. Check the two sides of smooth strokes to reject false disks. Expose trace contact, conditional occlusion and partial color bounds separately. Retain each original line vertex of a qualifying vector ECR panel after independent paint verification. Keep original scalar, screening and SI-local handling rules. No dependencies were added. The version changes the primary reading cache key.
+
 # 1.0.9
 
 The local chart reader handles calibrated current–voltage–power density panels, color-separated ECR fragments, Nyquist symbols and Bode phase markers. It retains independent zoom calibrations, signed ordinates and unresolved band bounds. Power consistency and printed peak comparisons remain separate. Raw chart estimates are excluded from scalar counts and screening. The original reader contract and dependencies are unchanged. The version changes the PDF cache key. Only authorized primary PDFs use the configured reader. Supporting files stay local.
