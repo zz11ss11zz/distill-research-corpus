@@ -84,13 +84,13 @@ class DeliveryReaderTests(unittest.TestCase):
         doc = dict(sha256="AA", pages=pages, source_id="test", category="paper", path="test.pdf")
         row = classify(final, doc, TARGETS, {})["records"][0]
         self.assertIn("value_grounding", row["review_reasons"])
-        self.assertEqual(row["comparison_status"], "needs_review")
+        self.assertEqual(row["comparison_status"], "value_unmatched")
         first = dict(final["records"][0], value=21)
         second = dict(first, page=2, evidence=[dict(loc, page=2)])
         for rows in ([first, second], [second, first]):
             merged = classify(dict(final, records=rows), doc, TARGETS, {})["records"]
             self.assertEqual(len(merged), 1)
-            self.assertEqual(merged[0]["comparison_status"], "needs_review")
+            self.assertEqual(merged[0]["comparison_status"], "source_quote_unmatched")
             self.assertIn("source_value_anchor", merged[0]["review_reasons"])
 
     def test_usage_and_evaluation_do_not_invent_counts_for_missing_data(self):

@@ -67,7 +67,7 @@ def evaluate(result, reference, prices=None):
                 possible_mispairs.append({"reference_index": index, "result_index": i})
     extras = [i for i in remaining if identity(actual[i]) in exhaustive]
     complete_count = sum(identity(actual[i]) in exhaustive for i in matches)
-    comparable = sum(actual[i]["comparison_status"] == "conditions_present" for i in matches)
+    comparable = sum(actual[i]["comparison_status"] in {"conditions_present", "auto_verified", "human_verified"} for i in matches)
     summary = result["summary"]
     elapsed = summary.get("reading_seconds")
     fresh = not summary.get("sources_reused") and not summary.get("review", {}).get("resumed_batches")

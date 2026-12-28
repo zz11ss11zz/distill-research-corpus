@@ -25,9 +25,9 @@ Field results:
 | `not_located_in_candidate` | Configured pattern did not match this fragment; the full paper may report it elsewhere |
 | `not_configured` | Required field has no detection pattern; manual review is still needed |
 | `located_in_cached_page` | Built-in source/page/text and available UTF-16 span/hash checks passed |
-| `locator_needs_review` | Cached-page or span locator failed; preserved evidence is retained for repair/review |
+| `locator_unmatched` | Cached-page or span locator failed; preserved evidence is retained for repair/review |
 
-These statuses screen review work. They do not establish material-to-condition pairing, scientific correctness, or fulfillment of a project's acceptance rules. A regex hit does not mean human verification. `needs_review` flags unlocated or unconfigured items and stale locators; `false` means screening found no such gap, not permission to publish. Old profiles without patterns continue working. No universal scientific patterns are supplied. Choose narrow patterns appropriate to the material, property and source notation.
+These statuses screen review work. They do not establish material-to-condition pairing, scientific correctness, or fulfillment of a project's acceptance rules. A regex hit does not mean human verification. `has_context_gaps` flags unlocated or unconfigured items and stale locators; `false` means screening found no such gap, not permission to publish. Old profiles without patterns continue working. No universal scientific patterns are supplied. Choose narrow patterns appropriate to the material, property and source notation.
 
 ## Bind downstream conclusions
 

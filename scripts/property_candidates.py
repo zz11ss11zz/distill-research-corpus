@@ -37,7 +37,7 @@ def build_property_candidates(facts, documents, catalog, measurements=()):
                 "result_candidates": fields[target["result"]], "missing_or_ambiguous": gaps,
                 "source": {"source_id": fact["source_id"], "path": docs[fact["source_id"]]["path"],
                            "page": fact["page"], "quote": quote},
-                "status": "needs_review", "review_reason": "missing_context" if gaps else "confirm_sample_value_pairing",
+                "status": "missing_context" if gaps else "sample_pairing_unconfirmed", "review_reason": "missing_context" if gaps else "confirm_sample_value_pairing",
             }
             if linked:
                 candidate["measurement_links"] = []

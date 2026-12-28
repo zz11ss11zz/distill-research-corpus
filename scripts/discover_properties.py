@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import re
 from evidence_audit import digest, write_atomic
+from validate_source_reading import blanket_flag
 from extract_measurement_series import check, original_observation, verified
 from discover_asr import check_batch, read
 from sofc_asr_sources import normal, compact, docx_text
@@ -86,7 +87,10 @@ def strict_index(batch, mapping):
             conditions=r["conditions"],
             missing_conditions=r["missing_conditions"],
             original_candidate=original_observation(r),
-            comparison_status="needs_review",
+            comparison_status=r.get("comparison_status", "comparison_not_assessed")
+            if not blanket_flag(r.get("comparison_status")) else "legacy_check_unresolved",
+            review_reasons=r.get("review_reasons", []),
+            check_results=r.get("check_results", []),
             ranking_eligible=False,
         )
         rows.append(row)
@@ -319,7 +323,7 @@ def assemble(asr, batch, docs, series, tables, inventory, issues, examples):
             source_role="target_paper"
             if name in mapping[p["source_sha256"]]
             else "same_composition_other_paper",
-            comparison_status="needs_review",
+            comparison_status="comparison_not_assessed",
             ranking_eligible=False,
             normalization_applied=False,
         )
@@ -455,7 +459,7 @@ def assemble(asr, batch, docs, series, tables, inventory, issues, examples):
         base_digest=digest(batch),
         asr_digest=digest(asr),
         summary=summary,
-        status="needs_review",
+        status="candidates_extracted",
         points=points,
         author_fitted_components=components,
         activation_energies=fits,

@@ -51,10 +51,10 @@ def make_plan(result, text_pages, targets, scope, sha, first, last):
             risks = set()
             if group != "records":
                 risks.add("attribution")
-            if row["comparison_status"] != "conditions_present":
+            if row["missing_conditions"]:
                 risks.add("missing_conditions")
-                if row.get("review_reasons"):
-                    risks.add("source_grounding_or_review")
+            if row.get("review_reasons"):
+                risks.add("source_grounding_or_review")
             if counts[row["property"]] > 1 or row["result_kind"] != "scalar" or row.get("evidence_type") != "direct_measurement":
                 risks.add("complex_measurement")
             for loc in row["evidence"]:
@@ -71,7 +71,7 @@ def make_plan(result, text_pages, targets, scope, sha, first, last):
                 properties.add(row["property"])
     for group in ("preparation_steps", "test_preparation_steps", "pending_preparation_steps"):
         for step in groups[group]:
-            if step["status"] == "needs_review" or len(result.get("preparation_steps", [])) > 1:
+            if step.get("missing_fields") or len(result.get("preparation_steps", [])) > 1:
                 flags.add("preparation")
                 images.add(step["page"])
     selected = [i for i, r in enumerate(rows) if r["property"] in properties]

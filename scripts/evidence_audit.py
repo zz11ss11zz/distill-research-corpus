@@ -10,7 +10,8 @@ import re
 import tempfile
 
 
-AUDIT_VERSION = "1.0.0"
+AUDIT_VERSION = "1.1.0"
+CONCLUSION_INPUT_VERSION = "1.0.0"
 
 
 def digest(value):
@@ -96,12 +97,12 @@ def build_context_checks(facts, documents, profile):
             locate_fact(fact, docs)
             locator_status = "located_in_cached_page"
         except (ValueError, UnicodeError):
-            locator_status = "locator_needs_review"
+            locator_status = "locator_unmatched"
         fields = []
         for name in required:
             matches = []
             if name == "source_page":
-                status = "located_in_cached_page" if locator_status == "located_in_cached_page" else "locator_needs_review"
+                status = "located_in_cached_page" if locator_status == "located_in_cached_page" else "locator_unmatched"
             elif name not in patterns:
                 status = "not_configured"
             else:
@@ -114,20 +115,20 @@ def build_context_checks(facts, documents, profile):
         records.append({"fact_id": fact["fact_id"], "source_id": fact["source_id"],
                         "page": fact["page"], "verification_status": fact["verification_status"],
                         "locator_status": locator_status, "fields": fields,
-                        "needs_review": locator_status != "located_in_cached_page" or any(
+                        "has_context_gaps": locator_status != "located_in_cached_page" or any(
                             f["status"] not in {"located_in_candidate", "located_in_cached_page"} for f in fields)})
     return {"schema_version": AUDIT_VERSION, "profile_sha256": profile["profile_sha256"],
             "facts_sha256": digest(facts), "documents_sha256": digest(documents),
             "scope": "candidate_evidence_text_only; source_page checks cached document text",
             "trust_boundary": "Pattern hits and valid locators do not verify scientific context or pairing.",
-            "statistics": {"facts": len(records), "facts_needing_review": sum(r["needs_review"] for r in records),
+            "statistics": {"facts": len(records), "facts_with_context_gaps": sum(r["has_context_gaps"] for r in records),
                            "field_status_counts": dict(Counter(f["status"] for r in records for f in r["fields"]))},
             "records": records}
 
 
 def bind_conclusions(payload, facts, documents, profile, root):
     """Bind explicit support/contradiction relations without deciding their truth."""
-    if not isinstance(payload, dict) or payload.get("schema_version") != AUDIT_VERSION:
+    if not isinstance(payload, dict) or payload.get("schema_version") != CONCLUSION_INPUT_VERSION:
         raise ValueError("Conclusion input requires schema_version 1.0.0")
     conclusions = payload.get("conclusions")
     if not isinstance(conclusions, list):
@@ -200,7 +201,7 @@ def bind_conclusions(payload, facts, documents, profile, root):
                         "binding_status": "references_validated_not_conclusion_verified",
                         "support_state": state, "has_conflicting_evidence": bool(conflicts) or any(
                             e["relation"] == "contradicts" for e in bound),
-                        "context_needs_review": any(e["context_check"]["needs_review"] for e in bound),
+                        "context_has_gaps": any(e["context_check"]["has_context_gaps"] for e in bound),
                         "conflicts": conflicts, "evidence": bound})
     return {"schema_version": AUDIT_VERSION, "profile_sha256": profile["profile_sha256"],
             "input_sha256": digest(payload), "facts_sha256": digest(facts),

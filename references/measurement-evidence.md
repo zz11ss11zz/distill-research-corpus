@@ -27,7 +27,7 @@ Use individual anchors for the assignment and for each condition. For example:
 }
 ```
 
-If two traces could match, use `status: needs_review`, give a `reason`, and retain any located conditions. The pairing concerns only the named sample and listed conditions. Review the project's required fields separately. Original fact verification and disposition remain authoritative.
+If two traces could match, use `status: pairing_unresolved`, give a `reason`, and retain any located conditions. The pairing concerns only the named sample and listed conditions. Review the project's required fields separately. Original fact verification and disposition remain authoritative.
 
 To expose an existing review in `property_candidates.json`, set its top-level `property` to a catalog target key. The join uses `(fact_id, property)` even if the paragraph only refers to a table and the property name is absent. The original candidate and its text-only gaps remain available. Each `measurement_links` entry includes the reviewed result, pairing anchors, and fields still missing from that specific measurement. Reviews with no declared property remain in the measurement index.
 

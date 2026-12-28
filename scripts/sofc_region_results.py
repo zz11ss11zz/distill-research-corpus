@@ -106,7 +106,7 @@ def extract_region_results(doc, pages):
                        evidence=[s for _, s in grounds],
                        source_locations=[{"page": p, "text": s} for p, s in grounds],
                        sample_identity_status="named_in_local_evidence" if named else "role_only",
-                       comparability_status="needs_review",
+                       comparability_status="region_method_unconfirmed" if named else "material_composition_unresolved",
                        review_reason="verify_same_region_and_method" if named else "material_composition_unresolved")
             observations.append(row)
         previous = current

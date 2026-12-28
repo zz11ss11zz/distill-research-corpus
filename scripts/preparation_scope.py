@@ -231,7 +231,7 @@ def classify_steps(steps, doc, known, pdf_path=None):
                  "unresolved": "pending_preparation_steps"}[purpose]
         row = dict(step, purpose=purpose, source_sha256=doc["sha256"], source_id=doc["source_id"],
                    source_path=doc["path"], missing_fields=sorted(gaps),
-                   status="needs_review" if gaps else "machine_extracted")
+                   status="preparation_fields_missing" if gaps else "machine_extracted")
         if step.get("purpose") is not None and purpose != step["purpose"]:
             row["reader_purpose"] = step["purpose"]
         if description:

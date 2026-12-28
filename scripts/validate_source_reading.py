@@ -7,6 +7,41 @@ from collections import Counter
 from pathlib import Path
 
 
+def blanket_flag(value):
+    """Recognize old action labels only in metadata, never in quoted evidence."""
+    return isinstance(value, str) and bool(re.fullmatch(
+        r"(?:needs?|requires?)[ _-](?:review|verification)", value, re.I))
+
+
+def normalize_reader_flags(reading):
+    """Keep reader concerns as findings before checkpoints or cache writes."""
+    for group in ("records", "preparation_steps", "coverage"):
+        for row in reading.get(group, []):
+            if not isinstance(row, dict):
+                continue
+            requested = False
+            for key in list(row):
+                if blanket_flag(key):
+                    requested |= bool(row.pop(key))
+                elif key in ("status", "comparison_status", "comparability_status", "verification_status",
+                             "review_reason") and blanket_flag(row[key]):
+                    row.pop(key)
+                    requested |= row.get("verification_status") != "machine_candidate"
+            reasons = row.get("review_reasons") or []
+            if isinstance(reasons, str):
+                reasons = [reasons]
+            if reasons:
+                row["review_reasons"] = ["reader_requested_review" if blanket_flag(r) else r for r in reasons]
+            if requested and not reasons and not row.get("review_reason"):
+                if group == "preparation_steps":
+                    row.setdefault("missing_fields", []).append("reader_requested_review")
+                elif group == "coverage":
+                    row.setdefault("status", "unresolved")
+                else:
+                    row["review_reasons"] = ["reader_requested_review"]
+    return reading
+
+
 def load(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
@@ -46,7 +81,9 @@ def validate(reading, documents, targets, *, candidate_stage=False):
         kind = row["result_kind"]
         if kind not in {"scalar", "interval", "qualitative", "bound"}:
             raise ValueError(f"Unknown result kind for {key}")
-        pending_unit = row.get("comparison_status") == "needs_review" and "unit" in row.get("missing_conditions", [])
+        pending_unit = "unit" in row.get("missing_conditions", []) and (
+            row.get("comparison_status") == "conditions_missing" or blanket_flag(row.get("comparison_status"))
+            or (row.get("automatic_check") == "unresolved" and "conditions_missing" in row.get("check_results", [])))
         if kind == "scalar" and (type(row["value"]) not in (float, int) or
                 (not row.get("unit") and not candidate_stage and not pending_unit)):
             raise ValueError(f"Missing scalar or unit for {key}")

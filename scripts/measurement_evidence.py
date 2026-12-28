@@ -2,6 +2,7 @@
 import json
 
 from corpus_profile import local_path
+from validate_source_reading import blanket_flag
 from evidence_audit import digest, locate_fact, unique_index
 
 
@@ -58,7 +59,7 @@ def check_lineage(steps, pages, datasets):
 
 def check_pairing(pairing, pages, datasets):
     state = pairing.get("status")
-    if state not in {"paired", "needs_review"}:
+    if state not in {"paired", "pairing_unresolved"} and not blanket_flag(state):
         raise ValueError("Explicit pairing status required")
     conditions = pairing.get("conditions")
     if not isinstance(conditions, list):
@@ -126,7 +127,10 @@ def build_measurements(root, rules, facts, documents, dataset_ids):
             catalog = rules.get("property_catalog")
             if catalog and row["property"] not in catalog["targets"]:
                 raise ValueError(f"Unknown reviewed property: {row['property']}")
-        result.append({**row, **summary, "verification_status": fact["verification_status"]})
+        pairing = row["pairing"]
+        if blanket_flag(pairing["status"]):
+            pairing = dict(pairing, status="pairing_unresolved")
+        result.append({**row, **summary, "pairing": pairing, "verification_status": fact["verification_status"]})
         reviewed.add(fid)
     # Only collapse records explicitly identified as the same original observation.
     # Equal scalar values can also belong to real experimental replicates.

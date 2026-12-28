@@ -120,7 +120,18 @@ def grounding_issues(row, source_pages):
     """Return reasons to review a numeric claim. Never infer or rewrite values."""
     kind = row.get("result_kind")
     if kind == "qualitative":
-        return []
+        value = str(row["value"]).strip()
+        for loc in row["evidence"]:
+            if isinstance(loc, str):
+                loc = {"page": row["page"], "text": loc}
+            text = loc["text"]
+            if (loc["page"] == row["page"] and value and re.search(r"(?<!\w)" + re.escape(value) + r"(?!\w)", text)
+                    and _sample_found(row["sample"], _normalized(text))
+                    and not _other_subject(_normalized(text), row["sample"])
+                    and not re.search(r"\b(?:not|never|no|without)\b|未|不", text, re.I)
+                    and source_quote_matches(text, source_pages.get(row["page"], ""))):
+                return []
+        return ["qualitative_grounding"]
     values = row.get("value")
     if kind in {"scalar", "bound"}:
         values = [values]
@@ -159,6 +170,11 @@ def grounding_issues(row, source_pages):
             issues = _check_passage(passage, row, expected, pattern)
         except InvalidOperation:
             issues = ["value_grounding"]
+        gas = next((row["conditions"][k] for k in ("atmosphere", "test_atmosphere", "gas")
+                    if k in row["conditions"]), None)
+        if isinstance(gas, str) and "atmosphere" not in row.get("missing_conditions", []):
+            if not re.search(r"(?<!\w)" + re.escape(_normalized(gas)) + r"(?!\w)", passage, re.I):
+                issues.append("atmosphere_grounding")
         if not issues:
             return []
         findings.append(issues)

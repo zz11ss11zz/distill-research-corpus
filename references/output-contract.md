@@ -1,6 +1,16 @@
 # Output contract
 
-## ZIP and directory extraction in 1.0.5
+## ZIP and directory extraction in 1.0.6
+
+The summary counts in-scope records once each. In priority order:
+
+* `source_conflict` flags distinct scalar values with identical source, sample, property, unit, complete conditions and tracked qualifiers. Replicates may explain the difference.
+* Report specific findings such as `source_quote_unmatched`, `value_unmatched`, `unit_unmatched`, `sample_pairing_unconfirmed`, `temperature_unmatched` or `atmosphere_unmatched`. An unmatched claim may reflect the limits of literal matching. It does not establish an error in the paper.
+* Record screening as `single_pass_screening`. Preserve reader-supplied issues in `review_reasons` and distinguish an explicit reader request from a machine default.
+* `conditions_missing` flags missing fields. A qualitative paraphrase with missing fields and no other issue stays in this bucket with `qualitative_grounding` retained. Check both detail lists. Only `auto_verified` receives `automatic_check=passed`.
+* `auto_verified` means the record passed scope, required-field and page checks. Numeric checks cover sample, value, unit, supported temperatures and literal gas labels. Qualitative checks look for the sample and wording in the quote. Additional conditions are checked for presence. Automatic checks cannot establish scientific comparability or confer `human_verified`, reserved for documented human review.
+
+From 1.0.6 onward, do not emit a generic review flag. Each record contributes one primary `comparison_status`. Preserve all simultaneous findings in `check_results`, raw reasons in `review_reasons`, and missing fields in `missing_conditions`. Recovered points marked `comparison_not_assessed` were not compared. Use `by_review_reason` and `by_missing_condition` for overlapping diagnostics. Recovered points and scope queues are separate. Existing `conditions_present` records retain their original meaning.
 
 Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 

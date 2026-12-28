@@ -6,6 +6,7 @@ import re
 from collections import defaultdict
 from pathlib import Path
 from evidence_audit import digest, write_atomic
+from validate_source_reading import blanket_flag
 from quantity_contract import normalized_unit, UNIT_PATTERNS
 
 BASIS = {
@@ -86,7 +87,10 @@ def observations(result, primary):
                 "measured_quantity","result_kind","value","unit","page","evidence","conditions",
                 "evidence_type","missing_conditions","review_reasons","operator") if k in row}
         item["basis"] = basis(row)
-        item["status"] = "needs_review"
+        item["status"] = row.get("comparison_status", "comparison_not_assessed")
+        if blanket_flag(item["status"]):
+            item["status"] = "legacy_check_unresolved"
+        item["check_results"] = row.get("check_results", [])
         item["preparation_candidate_ids"]=groups.get((row.get("source_sha256"),row.get("sample")),[])
         keys = [k for k in c if re.search(r"time|duration|exposure|stage|state|cycle|aging|recovery|load|bias|poison",k,re.I)]
         if keys and row.get("observation_id"):
@@ -173,7 +177,7 @@ def review(root,batch,result,plan):
         pending_marks=sum(len(s["pending"]) for s in out["series"]),
         table_points=sum(len(t["points"]) for f in out["supplements"] for t in f["series"]),
         inspected_units=sum(len(f["inventory"]) for f in out["supplements"]))
-    out["status"]="needs_review"
+    out["status"]="candidates_extracted"
     return out
 
 
