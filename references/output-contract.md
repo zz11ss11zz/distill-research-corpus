@@ -1,6 +1,10 @@
 # Output contract
 
-## ZIP and directory extraction in 1.0.7
+## ZIP and directory extraction in 1.0.8
+
+* Under measurements, asr_plot_evidence may contain ASR Arrhenius traces. For the new entries, x is 1000/T in reciprocal kelvin and y is log10 of the reported area resistance. Anchors store the visible tick labels. Numeric bounds are in °C and Ω cm² after inverse transformation. Check the cell, time, atmosphere and measured quantity before comparing.
+* asr_time_series keeps discrete stability markers with time_h and time_bounds_h. asr_bars holds categorical atmosphere readings. Both carry source identity and frame geometry. They remain separate from temperature points. A gas switch may have ambiguous markers near it.
+* curve_evidence holds normalized_ECR and voltage traces. Each sample has time_s or time_h, value, time bounds, value_bounds, pixel [x, top, bottom] in the original bitmap and break_before. Sampling density depends on image width. A break or a missing tail does not authorize interpolation. Bounds describe digitization, not experimental precision. No curve estimate becomes a discrete measurement or a screening input.
 
 * A supporting point carries the primary paper's source_sha256, the supplement_sha256 and a local page or Word locator. A title link proves document identity only. The points are machine candidates. Repeated axes can share a single supporting value with explicit equal_axes and separate linked observations.
 * In measurements.supplement_inventory, binding and parent_sha256 describe the support match. tables_read describes the new local parser's outcomes. measurements.supporting_tables contains XPS peak fits separate from candidate point totals. An inventoried file can yield zero points.

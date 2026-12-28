@@ -1,6 +1,10 @@
 # ASR recovery
 
-## ZIP and directory extraction in 1.0.7
+## ZIP and directory extraction in 1.0.8
+
+For framed primary-PDF images, the local reader uses independently located ticks and numeric labels on both axes. Arrhenius panels require 1000/T and a logarithmic area-resistance axis. Symbols are matched against the sample legend or an explicit This work entry, with a separate SOFC or PCFC context where required. Reported comparison series with citations are excluded. No line interpolation, symmetric-cell division or area conversion is performed.
+
+Review markers in asr_plot_evidence and follow linked_point_id to the printed value when the source, cell, sample, temperature and resistance agree. Conflicting or multiple matches stay unresolved. Durability panels in asr_time_series use hours, temperature and conditions. switch_window denotes unresolved gas assignment near a divider. Categorical gas bars in asr_bars use color-matched fill and require separate, legible category labels. Time series and bars are separate review evidence and are not automatically eligible for screening.
 
 Both routes use the same pipeline. Install requirements-vision.txt. Primary PDFs belong at the root. Keep local author spreadsheets, DOCX and supplementary PDFs under SI/. Unrecognized files are not guaranteed to be parsed. Check the actual source list before remote reading. Select nested papers explicitly when necessary. Do not include SI in the selected paper list.
 

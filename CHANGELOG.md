@@ -1,3 +1,7 @@
+# 1.0.8
+
+Read framed primary-PDF charts locally. Calibrate ASR log and inverse-temperature axes, distinguish study markers from reference legends and keep gas bars and time traces separate. Match visible ECR and cell voltage paths with source pixels, uncertainty and gaps. Preserve earlier SI parsing, avoid fitted-line substitution and retain existing printed observations when chart markers agree. PDF cache identity changes with the engine version.
+
 # 1.0.7
 
 The ZIP and directory entry points now bind supporting PDFs and Word files by a unique paper title. They read supported refinement tables, adjacent Word paragraphs, oxygen non-stoichiometry, average B-site valence, own-work deterioration rates and fitted XPS pairs. The new local plot reader checks tick geometry, units, legends and discrete symbols on supported conductivity and dual ECR panels. It retains the measured pixels, reading bounds and source links. It does not digitize fitted lines.

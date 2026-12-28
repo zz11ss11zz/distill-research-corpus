@@ -3,13 +3,13 @@
 <h3 align="center">多篇 PDF 并行提取 · 自动调度 · 原文证据可追溯</h3>
 
 <p align="center">
-  v1.0.7 支持从 SOFC 论文和补充材料自动提取 ASR、δ、Dchem、kchem、电导率等性质，按来源和条件核对测点。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
+  v1.0.8 支持从 SOFC 论文和补充材料自动提取 ASR、δ、Dchem、kchem、电导率等性质，按来源和条件核对测点。给出论文目录，即可按材料、性质和测试条件生成实验 JSON，缺少条件的结果保留待核。
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/%E4%BB%93%E5%BA%93-%E5%85%AC%E5%BC%80-405D50" alt="公开仓库" />
-  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.7-22795A" alt="版本 1.0.7" />
+  <img src="https://img.shields.io/badge/%E7%89%88%E6%9C%AC-1.0.8-22795A" alt="版本 1.0.8" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="自动化测试状态" /></a>
   <img src="https://img.shields.io/badge/%E8%BE%93%E5%87%BA-%E5%8F%AF%E8%BF%BD%E6%BA%AF%20JSON-244652" alt="可追溯 JSON 输出" />
 </p>
@@ -34,7 +34,7 @@
 
 通用引擎负责读取文档和表格、按 SHA-256 去重、保留来源定位，并增量更新提取候选。各项目分别定义资料目录、材料识别规则、性质主题、单位、证据要求，以及已有正式数据集合的引用。
 
-**[版本 1.0.7](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
+**[版本 1.0.8](VERSION)** 包含电池、合金和 SOFC 的合成测试数据。用于科研决策前，需要回查原文核验机器提取结果。交付包不包含真实论文、私有数据集、凭据或实际项目的主库指针。
 
 查看 `summary.by_comparison_status` 可区分机器核验通过 (`auto_verified`)、条件缺失 (`conditions_missing`)、同条件数值冲突候选 (`source_conflict`) 和具体的核验结果，如 `value_unmatched`（未能在引文中匹配数值）。汇总每条只计一次。逐条查看 `check_results` 可见全部核验结果，详细原因和缺失字段见 `review_reasons` 和 `missing_conditions`。机器核验不代表人工确认或跨论文可比。
 
@@ -70,7 +70,9 @@
 
 ## 快速开始
 
-1.0.7 在本地用唯一匹配的论文标题关联 PDF 和 Word 补充材料。请检查 `measurements.supplement_inventory` 中的归属和逐表状态。XPS 拟合峰面积与结合能保存在 `measurements.supporting_tables`。部分电导率和 ECR 图可按标记读数，保留坐标轴、像素和读图误差估计。请按 `linked_point_id` 核对同一数据在图和正文中的重合，避免重复计数。
+1.0.8 在本地用唯一匹配的论文标题关联 PDF 和 Word 补充材料。请检查 `measurements.supplement_inventory` 中的归属和逐表状态。XPS 拟合峰面积与结合能保存在 `measurements.supporting_tables`。部分电导率和 ECR 图可按标记读数，保留坐标轴、像素和读图误差估计。请按 `linked_point_id` 核对同一数据在图和正文中的重合，避免重复计数。
+
+新增对正文 ASR 对数倒温图、稳定性序列和分组气氛柱图的支持。用图例文字、颜色与符号定位本研究序列。归一化 ECR 响应和电压随时间变化曲线只保留可见段，按像素记录估计范围，存放在 `measurements.curve_evidence`。按时间读取的 ASR 标记及分组柱值分别见 `asr_time_series` 和 `asr_bars`，与温度测点分开计数。
 
 ZIP 和文件夹共用同一条流程。正文保留论文原文件名并放在根目录，补充 PDF、XLSX、DOCX 放在 SI 子目录。无需提供目标配方。先确认文件分类和上传授权。内置阅读器通过已登录的 Codex CLI 发送正文分页文本和图片，补充材料仅在本地处理。可通过 DISTILL_PDF_READER 指定本地阅读器。
 

@@ -30,7 +30,9 @@ for review. A numerical match alone cannot justify changing a temperature.
 
 ## Default extraction for a ZIP or directory
 
-Version 1.0.7 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+Version 1.0.8 reads selected SI tables and calibrated marker panels locally. Inspect parent_sha256 and tables_read in measurements.supplement_inventory. Check measurements.supporting_tables for fitted XPS rows, and follow linked_point_id from plot_evidence to points before counting. Preserve uncertain temperatures, weak signals and unsupported files as such. See [the output contract](references/output-contract.md).
+
+Check measurements.asr_plot_evidence for source-matched ASR temperature markers, asr_time_series for durability markers, asr_bars for gas categories and curve_evidence for visible ECR and voltage trace estimates. Respect breaks, check the original legend, and keep time, temperature and gas-switch measurements separate. Do not combine alternative readings into additional experimental measurements.
 
 Use the bundled SOFC preset unless another catalog is requested. Do not ask for a material list, a formula filename, or a measurement plan. Use Python 3.11/3.12 with requirements-vision.txt installed. Check which PDFs are authorized before running. The signed-in Codex CLI receives primary page images and text unless DISTILL_PDF_READER specifies a local reader. Keep supplements local.
 
@@ -41,7 +43,7 @@ python scripts/run_incremental_distillation.py --archive papers.zip --output run
 python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 ~~~
 
-Relative output paths resolve from the PDF folder or ZIP parent. Return only experimental_results.json after exit code 0 and status complete. Both commands run sample inference, plots, table and SI recovery, reconciliation and conflict checks automatically. Read records and measurements together. Follow observation_ids from measurements.points to records. Do not add overlapping counts. Inspect unlinked_point_ids, pending, conflicts and supplement_inventory. The scalar_observation_ids index includes all numerical scalar records, even if no sample label was resolved. Keep measurements, conditions, original evidence, temperatures, uncertainties and controls separate. Never sample continuous curves or replace missing values with fitted estimates. Machine readings require source review.
+Relative output paths resolve from the PDF folder or ZIP parent. Return only experimental_results.json after exit code 0 and status complete. Both commands run sample inference, plots, table and SI recovery, reconciliation and conflict checks automatically. Read records and measurements together. Follow observation_ids from measurements.points to records. Do not add overlapping counts. Inspect unlinked_point_ids, pending, conflicts and supplement_inventory. The scalar_observation_ids index includes all numerical scalar records, even if no sample label was resolved. Keep measurements, conditions, original evidence, temperatures, uncertainties and controls separate. Keep visible curve estimates in curve_evidence and never fill missing measurements from a fitted line. Machine readings require source review.
 
 Use --workers auto and --verification strict by default. Use --cache-dir outside the output only when keeping a private reading cache is appropriate. Without this option staging and cache are temporary. Do not deliver intermediates or run additional export scripts for the default request. See [extraction details](references/automatic-properties.md).
 

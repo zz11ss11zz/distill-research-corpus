@@ -1,6 +1,8 @@
 # Experimental measurements
 
-## ZIP and directory extraction in 1.0.7
+## ZIP and directory extraction in 1.0.8
+
+Primary-PDF stability charts can supply visible voltage traces, including vertically aligned cells with a common time axis. ECR curves require a normalized response axis, time in seconds, temperature, and a color legend. The pixel spans are estimates with occlusions left open. They do not supply fitted coefficients or new measured points.
 
 Local SI matching requires the paper's PDF metadata title in the supplement header, with a unique normalized match. The new reader does not infer identity from a filename. It handles selected English-language Rietveld layouts, including explicit equal axes, uncertainty digits and a Word paragraph immediately following the table. It reads the paired oxygen non-stoichiometry and B-site valence layout, own-work deterioration rows with units and a temperature, and selected XPS area/energy tables. Fitted XPS rows retain the sample and printed numeric pair in table order. Do not infer a chemical state from the binding energy. References, computed vacancy energies and ambiguous phases do not supply experimental points.
 

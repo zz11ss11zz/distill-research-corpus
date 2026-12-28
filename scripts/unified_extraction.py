@@ -116,6 +116,12 @@ def recover(root, archive, docs, batch):
                          example_protocols(root, archive, mapping))
     from marker_panels import reconcile_panels
     reconcile_panels(recovered, recovered_panels, mapping)
+    from sofc_chart_panels import gather, reconcile
+    charts = gather(root, docs, mapping, asr["plot_evidence"])
+    reconcile(charts, recovered, mapping)
+    for s in charts["arrhenius"]:
+        s["source"] = s["source_sha256"]
+        s["plot"] = {k:s[k] for k in ("page","figure","bitmap_index","frame_px","axes")}
     # Keep each source observation once. Linked plot/table evidence supplements its record.
     by_id = {r["observation_id"]: r for r in batch["records"]}
     links = defaultdict(list)
@@ -133,11 +139,16 @@ def recover(root, archive, docs, batch):
     batch["measurements"] = dict(
         scalar_observation_ids=scalar_ids, samples=mapping, unlinked_point_ids=extra,
         supporting_tables=support["tables"],
-        asr_table_evidence=asr["table_evidence"], asr_plot_evidence=asr["plot_evidence"],
+        asr_table_evidence=asr["table_evidence"], asr_plot_evidence=asr["plot_evidence"]+charts["arrhenius"],
+        asr_time_series=charts["stability"], asr_bars=charts["bars"], curve_evidence=charts["curves"],
         reported_intervals=asr["reported_intervals"],
         **{k: recovered[k] for k in ("points", "author_fitted_components", "activation_energies",
                                     "supplement_inventory", "plot_evidence", "conflicts", "pending")})
-    batch["summary"].update(scalar_observations=len(scalar_ids), recovered_points=len(recovered["points"]),
+    batch["summary"].update(asr_chart_markers=sum(len(s["points"]) for s in charts["arrhenius"]),
+                            asr_time_markers=sum(len(s["points"]) for s in charts["stability"]),
+                            asr_bars=sum(len(s["points"]) for s in charts["bars"]),
+                            curve_series=len(charts["curves"]),
+                            scalar_observations=len(scalar_ids), recovered_points=len(recovered["points"]),
                             unlinked_points=len(extra), conflicts=len(recovered["conflicts"]),
                             pending_items=len(recovered["pending"]))
 
@@ -211,8 +222,8 @@ def run(args, parser, pipeline, tmp, source, dest):
 
 def extract(args, parser, pipeline):
     try:
-        import rapidocr_onnxruntime
-        import cv2
+        import rapidocr_onnxruntime  # noqa: F401 - check runtime imports before staging
+        import cv2  # noqa: F401 - check native dependencies too
     except ImportError:
         parser.error("Install requirements-vision.txt before extracting experimental data")
     from experimental_batch import exclusive_batch
