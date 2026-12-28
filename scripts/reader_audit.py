@@ -24,10 +24,18 @@ def error_category(stderr):
     status = status or re.fullmatch(codes, text)
     if status:
         return status[1]
+    # Startup warnings about obsolete aliases can precede a different fatal error.
+    fatal = "\n".join(line for line in text.splitlines() if not line.startswith("warning:"))
+    if re.search(r"\b(?:os error|winerror) 5\b", fatal) or any(term in fatal for term in (
+            "permission denied", "access is denied", "拒绝访问", "access denied", "operation not permitted")):
+        return "permission_required"
     for term in ("not logged in", "unauthorized", "unknown feature", "unrecognized",
                  "rate limit", "too many requests", "disconnected", "connection reset"):
         if term in text:
             return term
+    if any(term in text for term in ("request_timeout", "timed out", "dns error", "network unreachable",
+                                     "failed to connect", "connection refused")):
+        return "network_error"
     return "process failure"
 
 
@@ -35,6 +43,7 @@ def event_usage(stdout):
     """Retain only usage counters and reported model. Never persist raw events."""
     totals = Counter()
     model = None
+    completed = False
     for line in (stdout or "").splitlines():
         try:
             event = json.loads(line)
@@ -44,13 +53,15 @@ def event_usage(stdout):
             continue
         if isinstance(event.get("model"), str):
             model = event["model"]
+        if event.get("type") in ("turn.completed", "turn.failed"):
+            completed = event["type"] == "turn.completed"
         usage = event.get("usage")
         if event.get("type") != "turn.completed" or not isinstance(usage, dict):
             continue
         for key in ("input_tokens", "cached_input_tokens", "output_tokens", "reasoning_output_tokens"):
             if type(usage.get(key)) is int and usage[key] >= 0:
                 totals[key] += usage[key]
-    return {"reported_model": model, "tokens": dict(totals) or None}
+    return {"reported_model": model, "tokens": dict(totals) or None, "completed": completed}
 
 
 def changes(before, after):
@@ -88,6 +99,7 @@ def usage_summary(reports):
     return {"reader": reader_settings(), "resumed_batches": len(batches) - len(current),
             "new_batches": len(current), "verified_batches": sum(b["verify_calls"] > 0 for b in current),
             "completed_calls": len(calls), "calls_with_usage": covered,
+            "usage_status": ("no_new_calls" if not calls else "complete" if covered == len(calls) else "partial" if covered else "unavailable"),
             "observed_tokens": dict(tokens) or None, "record_edits": dict(counters),
             "reported_models": sorted({c["reported_model"] for c in calls if c.get("reported_model")}),
             "read_seconds_sum": round(sum(b["read_seconds"] for b in current), 3),

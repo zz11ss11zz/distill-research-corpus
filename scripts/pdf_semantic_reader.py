@@ -13,6 +13,7 @@ from random import uniform
 
 from evidence_audit import digest, write_atomic
 from reader_audit import changes, error_category, event_usage, reader_settings
+from preflight_reader import ReaderError, check_active_mode, codex_command, ensure_ready, failure_code
 from review_plan import apply_review, make_plan
 from validate_source_reading import normalize_reader_flags, validate
 from electrode_preparation import apply_preparations, electrode_preparations
@@ -249,8 +250,11 @@ def reader_fingerprint():
     identity = reader_settings()
     if location:
         identity["executable"] = str(Path(location).resolve())
-        with Path(location).open("rb") as stream:
-            identity["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        try:
+            with Path(location).open("rb") as stream:
+                identity["sha256"] = hashlib.file_digest(stream, "sha256").hexdigest()
+        except PermissionError:
+            raise ReaderError("permission_required", "reader fingerprint") from None
     else:
         identity["unavailable"] = executable
     return identity
@@ -280,11 +284,14 @@ def _run_once(command, prompt, directory):
                                    errors="replace", capture_output=True, timeout=900, check=False)
     except subprocess.TimeoutExpired as exc:
         raise TransientReaderError("PDF reader timed out before returning its result") from exc
+    except PermissionError:
+        raise ReaderError("permission_required", "reading") from None
     if completed.returncode:
         category = error_category(completed.stderr)
-        transient = ("429", "rate limit", "too many requests", "disconnected", "connection reset", "502", "503", "504")
-        error = TransientReaderError if category in transient else RuntimeError
-        raise error(f"PDF reader exited {completed.returncode} ({category})")
+        code = failure_code(category)
+        if code in ("rate_limited", "network_error"):
+            raise TransientReaderError(f"PDF reader exited {completed.returncode} ({category})")
+        raise ReaderError(code, f"reading ({category})")
     return completed.stdout
 
 
@@ -299,24 +306,10 @@ def _parse(raw):
 
 
 def _codex_batch(directory, images, text_pages, targets, start, stop, candidates, preparations, scope_config, draft=None):
-    binary = shutil.which("codex")
-    if not binary:
-        raise RuntimeError("Codex executable unavailable. Configure a local executable in DISTILL_PDF_READER.")
+    binary = ensure_ready(directory)
     output = directory / f"{'review' if draft is not None else 'reading'}-{start}.json"
     output.unlink(missing_ok=True)
-    command = [binary, "-a", "never", "exec", "--ignore-user-config",
-               "--skip-git-repo-check", "--ephemeral", "--sandbox", "read-only",
-               "-c", 'web_search="disabled"', "-c", "project_doc_max_bytes=0",
-               "-c", "mcp_servers={}", "--enable", "skip_host_skill_discovery"]
-    for feature in ("shell_tool", "unified_exec", "apps", "plugins", "hooks", "browser_use",
-                    "computer_use", "view_image", "image_generation", "multi_agent", "multi_agent_v2"):
-        command.extend(["--disable", feature])
-    command.extend(["--json", "--color", "never", "--output-last-message", str(output)])
-    settings = reader_settings()
-    if settings["model"]:
-        command.extend(["--model", settings["model"]])
-    if settings["effort"]:
-        command.extend(["-c", "model_reasoning_effort=" + json.dumps(settings["effort"])])
+    command = codex_command(binary, output)
     plan = draft.get("_review_plan") if isinstance(draft, dict) else None
     if plan:
         images = [p for i, p in enumerate(images, start) if i in plan["pages"]]
@@ -372,6 +365,8 @@ For an unchanged review return both empty lists. Do not modify unflagged claims.
         raise RuntimeError("Codex completed without returning the source-reading result")
     raw = output.read_text(encoding="utf-8-sig")
     usage = event_usage(events)
+    if not usage["completed"]:
+        raise ReaderError("usage_incomplete", "turn completion")
     try:
         result = apply_review(request["unverified_draft"], plan, json.loads(raw)) if plan else _parse(raw)
     except (ValueError, TypeError, KeyError, AttributeError) as exc:
@@ -558,6 +553,7 @@ def _checked(result, sha, targets, page_count, first, last):
 
 def read_paper(pdf_path, targets, workdir, *, scope=None, verification="strict", checkpoint_dir=None):
     """Read, check and return one PDF's records and exhaustive property coverage."""
+    check_active_mode()
     pdf_path = Path(pdf_path).resolve(strict=True)
     with pdf_path.open("rb") as stream:
         sha = hashlib.file_digest(stream, "sha256").hexdigest().upper()

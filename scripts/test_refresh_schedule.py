@@ -41,7 +41,8 @@ class RefreshTests(unittest.TestCase):
             checkpoint_dir.mkdir(parents=True, exist_ok=True)
             (checkpoint_dir / "first-batch").touch()
             raise RuntimeError("not logged in")
-        return {"records": [], "coverage": [{"source_sha256": sha256(pdf.read_bytes()).hexdigest(),
+        return {"reading_batches": [dict(verify_calls=1, calls=[{"completed": True}]*2, read_seconds=1, verify_seconds=1)],
+                "records": [], "coverage": [{"source_sha256": sha256(pdf.read_bytes()).hexdigest(),
                                              "property": "length", "status": "not_reported"}]}
 
     def run_docs(self, docs, **options):

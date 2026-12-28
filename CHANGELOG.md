@@ -1,3 +1,9 @@
+# 1.1.1
+
+Preflight the signed-in Codex CLI once before fresh paper reading. Distinguish sandbox access, invisible login, transport and service errors. The host requests scoped approval. Production rejects reader overrides and incomplete read or review events. Adapter use requires explicit developer test mode. OpenAI reading defaults on for authorized primary papers. SI stays local.
+
+Existing profiles remain compatible. Output adds reader mode, preflight and usage fields. The version and audit contract change the reading cache key. No new dependencies or changes to scientific extraction, scoring, vision, or evidence rules.
+
 # 1.1.0
 
 Separate dense Nyquist and Bode markers by independent rim or highlight evidence and keep the original location when a close pair changes a center. Check the two sides of smooth strokes to reject false disks. Expose trace contact, conditional occlusion and partial color bounds separately. Retain each original line vertex of a qualifying vector ECR panel after independent paint verification. Keep original scalar, screening and SI-local handling rules. No dependencies were added. The version changes the primary reading cache key.

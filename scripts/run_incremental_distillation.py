@@ -76,8 +76,12 @@ def main() -> None:
     profile.add_argument("--preset", choices=["sofc"], help="Use a bundled material catalog for a bare PDF folder.")
     location.add_argument("--archive", type=Path, help="ZIP with root papers and local supplements")
     parser.add_argument("--cache-dir", type=Path, help="Optional persistent private reader cache outside the output")
+    parser.add_argument("--test-adapter", action="store_true",
+                        help="Developer tests only. Requires an explicit DISTILL_PDF_READER and labels results test-only.")
     args = parser.parse_args()
     if args.archive or args.pdf_dir:
+        from preflight_reader import check_mode
+        check_mode(args.test_adapter)
         from unified_extraction import extract
         return extract(args, parser, run_pipeline)
     root = (args.pdf_dir or args.root).resolve()
@@ -216,7 +220,7 @@ def finish_pipeline(args, root, output, output_relative, distill_command, python
         manifest = json.loads((output / "manifest.json").read_text(encoding="utf-8"))
         result = run_batch(root, output, manifest, force=args.full, workers=args.workers,
                            verification=args.verification, cache_dir=args.cache_dir,
-                           source_order=getattr(args, "source_order", None))
+                           source_order=getattr(args, "source_order", None), test_adapter=args.test_adapter)
         from extract_measurement_series import inventory
         write_atomic(output / "measurement_inventory.json", inventory(result))
         manifest["artifacts"]["measurement_inventory"] = "measurement_inventory.json"

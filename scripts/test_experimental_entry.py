@@ -48,6 +48,7 @@ def offline_read(pdf, targets, workdir, *, scope=None):
     sha = hashlib.sha256(pdf.read_bytes()).hexdigest()
     prop = "electrical_conductivity"
     return {
+        "reading_batches": [dict(verify_calls=1, calls=[{"completed": True}]*2, read_seconds=1, verify_seconds=1)],
         "preparation_steps": [
             {"sample": sample, "stage": stage, "method": method, "page": 1,
              "quote": next(line for line in text.splitlines() if method in line),

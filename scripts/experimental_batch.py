@@ -16,6 +16,7 @@ from uuid import uuid4
 
 from evidence_audit import digest, write_atomic
 from reader_audit import usage_summary
+from preflight_reader import ReaderError, check_mode, reader_session
 from paper_workers import PaperSchedule, process_jobs, worker_count
 from electrode_preparation import bind_reported_electrode_step, reported_electrode_protocols
 from power_atmosphere import check_power_atmosphere
@@ -330,6 +331,19 @@ def verify_records(rows):
         row["automatic_check"] = "passed" if status == "auto_verified" else "unresolved"
 
 
+def check_reading(reading, verification):
+    batches = reading.get("reading_batches")
+    if not batches:
+        raise ReaderError("usage_incomplete", "reading batches")
+    for batch in batches:
+        count = batch.get("verify_calls")
+        calls = batch.get("calls", [])
+        if (type(count) is not int or count < (1 if verification == "strict" else 0)
+                or len(calls) != 1 + count
+                or not all(call.get("completed") is True for call in calls)):
+            raise ReaderError("usage_incomplete", "read/verify calls")
+
+
 def read_document(doc, root, cache, recipe, targets, scope, force, reader, verification="strict",
                   generation=None):
     pdf = (root / doc["path"]).resolve()
@@ -343,6 +357,8 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader, verif
             reading = saved["reading"]
             if (saved["key"] == key and saved.get("generation") == generation
                     and digest(reading) == saved["reading_sha256"]):
+                if not os.environ.get("DISTILL_PDF_READER"):
+                    check_reading(reading, verification)
                 classified = classify(reading, doc, targets, scope, pdf_path=pdf, screening=verification == "fast")
                 return classified, True, []
         except (KeyError, TypeError, ValueError):
@@ -353,6 +369,8 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader, verif
         if not os.environ.get("DISTILL_PDF_READER") and "checkpoint_dir" in signature(reader.read_paper).parameters:
             options["checkpoint_dir"] = checkpoint_dir
         reading = reader.read_paper(pdf, targets, Path(tmp), scope=scope, **options)
+    if not os.environ.get("DISTILL_PDF_READER"):
+        check_reading(reading, verification)
     result = classify(reading, doc, targets, scope, pdf_path=pdf, screening=verification == "fast")
     if file_hash(pdf) != doc["sha256"].lower():
         raise ValueError(f"Original PDF changed during reading: {doc['path']}")
@@ -363,24 +381,29 @@ def read_document(doc, root, cache, recipe, targets, scope, force, reader, verif
     return result, False, reading.get("reading_batches", [])
 
 
-def process_paper(doc, root, cache, recipe, targets, scope, force, verification, generation):
+def process_paper(doc, root, cache, recipe, targets, scope, force, verification, generation, shared, test_adapter):
     import pdf_semantic_reader as reader
     started = monotonic()
     before = reader.transport_errors
     result = None
     report = {"source_path": doc["path"], "source_sha256": doc["sha256"], "generation": generation}
     try:
-        result, hit, batches = read_document(doc, root, cache, recipe, targets, scope, force,
-                                             reader, verification, generation)
+        with reader_session(shared, test_adapter):
+            check_mode(test_adapter)
+            result, hit, batches = read_document(doc, root, cache, recipe, targets, scope, force,
+                                                 reader, verification, generation)
         report.update(status="cached" if hit else "read", batches=batches)
     except Exception as exc:
         report.update(status="failed", error=str(exc), error_type=type(exc).__name__)
+        if isinstance(exc, ReaderError):
+            report.update(reader_error=exc.code, stage=exc.stage)
     report["seconds"] = round(monotonic() - started, 3)
     report["transport_errors"] = reader.transport_errors - before
     return result, report
 
 
-def run_batch(root, output, manifest, force=False, *, workers="auto", verification="strict", cache_dir=None, source_order=None):
+def run_batch(root, output, manifest, force=False, *, workers="auto", verification="strict", cache_dir=None,
+              source_order=None, test_adapter=False):
     """Return the published payload, or raise with a non-complete status on disk."""
     root = Path(root).resolve()
     output = (root / output).resolve()
@@ -394,7 +417,8 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
     state = {"schema_version": 1, "status": "running", "run_id": run_id,
              "verification": verification, "records": [], "coverage": [],
              "pending_scope": [], "excluded_scope": [], **{k: [] for k in PREPARATION_GROUPS}}
-    with exclusive_batch(output):
+    with exclusive_batch(output), TemporaryDirectory(prefix="reader-session-") as tmp:
+        shared = Path(tmp)
         preserve_last_success(output)
         write_atomic(artifact, state)
         reports = {}
@@ -411,6 +435,8 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
 
         progress("running")
         try:
+            check_mode(test_adapter)
+            state["reader_mode"] = "test_only" if test_adapter else "codex"
             import pdf_semantic_reader as reader
             scope = manifest["scope"]
             targets = effective_targets(scope["evidence_rules"])
@@ -428,8 +454,9 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
             versions = [file_hash(scripts / name) for name in (
                 "pdf_semantic_reader.py", "experimental_batch.py", "quantity_contract.py", "power_atmosphere.py",
                 "electrode_preparation.py", "preparation_scope.py", "validate_source_reading.py",
-                "value_grounding.py", "reader_audit.py", "review_plan.py", "../VERSION")]
-            recipe = digest([scope["profile_sha256"], targets, selection, versions, reader.reader_fingerprint(),
+                "value_grounding.py", "reader_audit.py", "preflight_reader.py", "review_plan.py", "../VERSION")]
+            identity = reader.reader_fingerprint()
+            recipe = digest([scope["profile_sha256"], targets, selection, versions, identity,
                              verification])
             cache = cache_dir or output / ".pdf_reading_cache"
             cache.mkdir(exist_ok=True)
@@ -442,7 +469,7 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
             state["scheduling"] = schedule.summary()
             progress("running")
             jobs = ((doc, root, cache, recipe, targets, selection, force, verification,
-                     generations.get(doc["sha256"].lower())) for doc in papers)
+                     generations.get(doc["sha256"].lower()), shared, test_adapter) for doc in papers)
             results = {}
             for index, (result, report) in process_jobs(process_paper, jobs, schedule):
                 reports[index] = report
@@ -453,6 +480,8 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                 progress("running", report)
                 print(f"PDF {len(reports)}/{len(papers)} {report['status']} {report['seconds']}s "
                       f"{papers[index]['source_id']}", flush=True)
+                if report.get("reader_error") and not test_adapter:
+                    raise ReaderError(report["reader_error"], report["stage"])
                 if report["status"] == "failed" and any(reason in report["error"] for reason in
                         ("not logged in", "(401)", "(403)", "(unauthorized)", "executable unavailable",
                          "Executable configured by DISTILL_PDF_READER was not found")):
@@ -481,6 +510,11 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
                            by_review_reason=Counter(reason for row in rows for reason in set(row["review_reasons"])),
                            by_missing_condition=Counter(field for row in rows for field in row["missing_conditions"]))
             summary["review"] = usage_summary(reports.values())
+            check_mode(test_adapter)
+            summary["review"]["reader"]["executable_sha256"] = identity.get("sha256")
+            probe = shared / "preflight.json"
+            summary["review"]["preflight"] = (json.loads(probe.read_text(encoding="utf-8")) if probe.exists()
+                                              else {"status": "test_only" if test_adapter else "not_run"})
             payload = {**state, "status": "complete", "profile_sha256": scope["profile_sha256"],
                        "reader_recipe_sha256": recipe, "summary": summary, **groups, "coverage": coverage,
                        "paper_runs": [reports[i] for i in sorted(reports)], **prep}
@@ -488,6 +522,8 @@ def run_batch(root, output, manifest, force=False, *, workers="auto", verificati
             progress("complete")
             return payload
         except (Exception, KeyboardInterrupt) as exc:
+            if isinstance(exc, ReaderError):
+                state.update(reader_error=exc.code, stage=exc.stage)
             runs = [reports[i] for i in sorted(reports)]
             failed = [r["source_path"] for r in runs if r["status"] == "failed"]
             pending = [doc["path"] for i, doc in enumerate(papers) if i not in reports] if total is not None else []

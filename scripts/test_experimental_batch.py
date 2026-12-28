@@ -33,7 +33,8 @@ class BatchTests(unittest.TestCase):
                        "conditions": {"temperature_C": 650, "atmosphere": "not reported"},
                        "evidence": [{"page": 1, "text": "Table 1"}]}
         self.reading = {"coverage": [{"source_sha256": self.sha, "property": "conductivity", "status": "reported"}],
-                        "records": [self.record]}
+                        "records": [self.record], "reading_batches": [
+                            dict(verify_calls=1, calls=[{"completed": True}]*2, read_seconds=1, verify_seconds=1)]}
 
     @patch("pdf_semantic_reader.read_paper")
     def test_comparison_audit(self, reader):

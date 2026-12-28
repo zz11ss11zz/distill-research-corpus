@@ -74,8 +74,9 @@ class OriginalPdfReaderTests(unittest.TestCase):
             inputs.append(prompt)
             Path(cmd[cmd.index("--output-last-message") + 1]).write_text(
                 json.dumps(incomplete() if len(inputs) == 1 else resolved()), encoding="utf-8")
+            return json.dumps({"type": "turn.completed"})
         with patch.dict(os.environ, {"DISTILL_PDF_READER": ""}), patch("pdf_semantic_reader._run", exec_reader), \
-                patch("pdf_semantic_reader.shutil.which", return_value="codex"):
+                patch("pdf_semantic_reader.ensure_ready", return_value="codex"):
             result = read_paper(self.source, TARGETS, self.root)
         self.assertEqual(len(inputs), 2)
         self.assertNotIn('"unverified_draft"', inputs[0])
@@ -93,7 +94,8 @@ class OriginalPdfReaderTests(unittest.TestCase):
             self.assertEqual(Path(request["pdf_path"]).read_bytes(), self.source.read_bytes())
             inputs.append(request["phase"])
             return json.dumps(incomplete() if request["phase"] == "read" else resolved())
-        with patch.dict(os.environ, {"DISTILL_PDF_READER": "offline-adapter"}), \
+        from preflight_reader import reader_session
+        with reader_session(None, test_adapter=True), patch.dict(os.environ, {"DISTILL_PDF_READER": "offline-adapter"}), \
                 patch("pdf_semantic_reader.shutil.which", return_value="offline-adapter"), \
                 patch("pdf_semantic_reader._run", exec_reader):
             self.assertEqual(len(read_paper(self.source, TARGETS, self.root)["records"]), 1)

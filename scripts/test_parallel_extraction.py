@@ -60,11 +60,13 @@ class ParallelEntryTests(unittest.TestCase):
     def extract(self, *options, fails=False):
         entry = Path(__file__).with_name("run_incremental_distillation.py")
         cmd = [sys.executable, "-B", str(entry), "--pdf-dir", str(self.root), "--preset", "sofc", "--cache-dir", str(self.control / "cache"), *options]
-        proc = subprocess.run(cmd, env=self.env, capture_output=True, text=True, encoding="utf-8", timeout=100)
+        proc = subprocess.run([*cmd, "--test-adapter"], env=self.env, capture_output=True, text=True, encoding="utf-8", timeout=100)
         self.assertEqual(proc.returncode != 0, fails, proc.stderr[-1800:])
         result = json.loads((self.output / "experimental_results.json").read_text(encoding="utf-8"))
         if fails:
             self.assertIn("failed_sources", result, proc.stderr[-1700:])
+        else:
+            self.assertEqual(result["reader_mode"], "test_only")
         return result
 
     def test_parallel_failure_resume_order_and_mode_isolation(self):

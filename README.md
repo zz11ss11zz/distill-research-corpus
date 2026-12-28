@@ -3,13 +3,13 @@
 <h3 align="center">Parallel PDF Extraction · Automatic Scheduling · Traceable Evidence</h3>
 
 <p align="center">
-  v1.1.0 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
+  v1.1.1 recovers ASR, oxygen transport, conductivity and additional measurements from SOFC papers and supporting files. Turn a PDF folder into experimental JSON with samples, properties, test conditions and source pages. Incomplete results stay under review.
 </p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?logo=python&amp;logoColor=white" alt="Python 3.11+" />
   <img src="https://img.shields.io/badge/Repository-Public-405D50" alt="Public repository" />
-  <img src="https://img.shields.io/badge/Version-1.1.0-22795A" alt="Version 1.1.0" />
+  <img src="https://img.shields.io/badge/Version-1.1.1-22795A" alt="Version 1.1.1" />
   <a href="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml"><img src="https://github.com/zz11ss11zz/distill-research-corpus/actions/workflows/tests.yml/badge.svg" alt="Tests" /></a>
   <img src="https://img.shields.io/badge/Output-Traceable%20JSON-244652" alt="Traceable JSON output" />
 </p>
@@ -34,7 +34,7 @@ A local-first extraction engine and Codex skill for research corpora, with **pro
 
 Separate reusable extraction machinery from domain assumptions. The shared engine reads documents and tables, deduplicates by SHA-256, retains source locations, and refreshes candidates incrementally. Each project defines its source folders, material patterns, property themes, units, evidence requirements, and references to existing master collections.
 
-**[Version 1.1.0](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
+**[Version 1.1.1](VERSION)** ships with synthetic battery, alloy and SOFC examples. Scientific use requires checking machine readings against original sources. The package excludes research papers, private datasets, credentials and deployment-specific master pointers.
 
 Existing sample-specific measurement reviews can link cross-page conditions and original result locations to a property candidate. Use the [measurement evidence format](references/measurement-evidence.md) for sample IDs and explicit aliases. The [SOFC screening command](examples/sofc/references/screening.md) consumes primary-page rechecks and reports quantitative and qualitative results separately.
 
@@ -68,7 +68,7 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
-## ZIP and directory extraction in 1.1.0
+## ZIP and directory extraction in 1.1.1
 
 For dense spectra, check each point's `separation` for a measured highlight, a paired reflection with a color saddle, or an independently resolved outer rim. `previous_pixel` records a correction. Count the marker once. For raster ECR, inspect `visibility.partial_ink` and `visibility.occlusions` separately from samples. The latter describes a possible continuation behind another stroke. An opaque raster cannot prove this continuation. For a supported vector ECR figure, `pdf_path_vertices` retains the individual painted paths and the visible owner of each covered vertex.
 
@@ -85,7 +85,7 @@ python scripts/run_incremental_distillation.py --archive papers.zip --output run
 python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 ~~~
 
-The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. A custom local reader can still be selected through DISTILL_PDF_READER. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
+The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. Production rejects DISTILL_PDF_READER. A paper-free CLI probe precedes the first uncached call. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
 
 The only delivered artifact is experimental_results.json. The successful batch retains records, coverage, preparation_steps, pending_scope, excluded_scope, paper_runs and source paths. sources lists input members and source hashes where available. measurement_inventory is embedded. measurements contains the sample map, scalar_observation_ids, points, unlinked_point_ids, table and plot evidence, fitted components, activation energies, conflicts and pending items. Link points by observation_ids. Unlinked points are additional candidates to review for overlap. Never add the point count to the number of records. Distinguish D_tracer and k_tracer from Dchem and kchem. The sample index is conservative. Unsupported and ambiguous series remain open for review.
 
@@ -97,7 +97,7 @@ The following maintenance sections apply to --root projects.
 
 **Parallel extraction is enabled by default.** Submit the whole folder once. Parsing and experimental reading have separate concurrency budgets. Papers can run concurrently while each paper is read in physical page order. Results follow inventory order. A single paper or limited resources may leave only one active worker.
 
-The built-in reader sends indexed text and page images to the service configured for your signed-in Codex CLI. Use it only for papers authorized for that service. For offline work, set `DISTILL_PDF_READER` to a local reader executable. Replace the path below with your PDF folder.
+OpenAI reading is on by default for authorized primary PDFs. The signed-in Codex CLI sends page images and indexed text to OpenAI. SI stays local. The agent requests scoped approval if sandbox access is needed. Missing access or a reader override stops extraction. The first live call includes a small connectivity probe. See [reader checks](references/reader-checks.md). Replace the path below with your PDF folder.
 
 ```sh
 python scripts/run_incremental_distillation.py --pdf-dir "/path/to/papers" --preset sofc

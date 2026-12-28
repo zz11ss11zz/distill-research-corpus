@@ -1,6 +1,6 @@
 # Output contract
 
-## ZIP and directory extraction in 1.1.0
+## ZIP and directory extraction in 1.1.1
 
 * `impedance_evidence[].points[].separation` is optional. A `separated_highlight` stores a local reflection and contrast. `paired_highlights` also locates the same-color trough, its drop and the companion center. A `resolved_outer_rim` stores external boundary support and prominence. A corrected icon keeps `previous_pixel` and `previous_diameter_px`. Count a correction once. Angles and scores are diagnostics. `visible_bands[].intersecting_symbols` lists zero-based indices of disks that meet the band in the same image. A color band is never another symbol.
 * For raster ECR, `visibility.partial_ink` holds exposed narrow edges, the neighboring color, an allowance in pixels and an interval without a center. `reclassified_from` marks a previous center estimate now retained only as a bound. `visibility.occlusions` holds strictly missing columns bracketed by same-series contacts, the continuous covering stroke and `conditional_value_bounds`. These bounds apply only if the missing stroke continues within the covering ink. Distinct missing runs may have the same anchors. A tail without a second contact has no implied range. Measurements and fitted parameters cannot be reconstructed from these windows.
@@ -38,7 +38,7 @@ python scripts/run_incremental_distillation.py --archive papers.zip --output run
 python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 ~~~
 
-The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. A custom local reader can still be selected through DISTILL_PDF_READER. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
+The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. Production rejects DISTILL_PDF_READER. A paper-free CLI probe precedes the first uncached call. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
 
 The only delivered artifact is experimental_results.json. The successful batch retains records, coverage, preparation_steps, pending_scope, excluded_scope, paper_runs and source paths. sources lists input members and source hashes where available. measurement_inventory is embedded. measurements contains the sample map, scalar_observation_ids, points, unlinked_point_ids, table and plot evidence, fitted components, activation energies, conflicts and pending items. Link points by observation_ids. Unlinked points are additional candidates to review for overlap. Never add the point count to the number of records. Distinguish D_tracer and k_tracer from Dchem and kchem. The sample index is conservative. Unsupported and ambiguous series remain open for review.
 

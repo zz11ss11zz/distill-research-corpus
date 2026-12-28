@@ -1,6 +1,6 @@
 # ASR recovery
 
-## ZIP and directory extraction in 1.1.0
+## ZIP and directory extraction in 1.1.1
 
 For crowded disks, template matches are supplemented by compact reflections calibrated against the swatch or opposed outer rims in the legend color. The reader looks for repeated independent features to distinguish ribbons and drawing annotations. Neighboring bright maxima may qualify as separate reflections when a darker pixel in the same color separates them. Near the resolution limit some disks remain inseparable. Inspect the original image even when a match is strong. Disk bounds, color bands, corrected centers and repeated zoom views never add to ASR totals.
 
@@ -17,7 +17,7 @@ python scripts/run_incremental_distillation.py --archive papers.zip --output run
 python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 ~~~
 
-The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. A custom local reader can still be selected through DISTILL_PDF_READER. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
+The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. Production rejects DISTILL_PDF_READER. A paper-free CLI probe precedes the first uncached call. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
 
 The only delivered artifact is experimental_results.json. The successful batch retains records, coverage, preparation_steps, pending_scope, excluded_scope, paper_runs and source paths. sources lists input members and source hashes where available. measurement_inventory is embedded. measurements contains the sample map, scalar_observation_ids, points, unlinked_point_ids, table and plot evidence, fitted components, activation energies, conflicts and pending items. Link points by observation_ids. Unlinked points are additional candidates to review for overlap. Never add the point count to the number of records. Distinguish D_tracer and k_tracer from Dchem and kchem. The sample index is conservative. Unsupported and ambiguous series remain open for review.
 
