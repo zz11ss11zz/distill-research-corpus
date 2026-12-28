@@ -1,12 +1,6 @@
 # Experimental measurements
 
-## ZIP and directory extraction in 1.1.0
-
-Normalized ECR in a flattened image can lose the covered stroke entirely. Retain only independently visible estimates, the exposed edge intervals and the distinct conditional envelopes. An isolated suffix requires an identifiable, extended return in its own color against another stroke. On a primary PDF page without a competing bitmap panel, the vector reader can recover a unique normalized ECR panel from opaque, singly stroked top-level polylines. It checks the legend, time in seconds, marked axes and each path's paint after temporarily hiding overlying paths in memory. It restores the paint state without saving the PDF. Ambiguous color matches, dashed or unpainted paths, unsupported clip geometry, curve control points and duplicate paths do not qualify.
-
-The local reader accepts supported framed I–V–P panels in primary PDFs and title-bound PDF or Word supplements. It requires current density in A or mA per cm², voltage in V and power density in W or mW per cm². Cell labels, sample, temperature and the direction of each printed axis determine the pairing. Each sweep uses visible ink from both ordinates and checks j × V in the plotted units. The relation filters candidates and cannot independently validate them. A visible maximum can miss the true peak near a crossing or an endpoint. Only a unique compatible printed PPD is linked. For normalized relaxation, missing ink remains missing. Separate visible bands may resume across a competitor with an explicit break.
-
-Primary-PDF stability charts can supply visible voltage traces, including vertically aligned cells with a common time axis. ECR curves require a normalized response axis, time in seconds, temperature, and a color legend. The pixel spans are estimates with occlusions left open. They do not supply fitted coefficients or new measured points.
+## ZIP and directory extraction in 1.0.7
 
 Local SI matching requires the paper's PDF metadata title in the supplement header, with a unique normalized match. The new reader does not infer identity from a filename. It handles selected English-language Rietveld layouts, including explicit equal axes, uncertainty digits and a Word paragraph immediately following the table. It reads the paired oxygen non-stoichiometry and B-site valence layout, own-work deterioration rows with units and a temperature, and selected XPS area/energy tables. Fitted XPS rows retain the sample and printed numeric pair in table order. Do not infer a chemical state from the binding energy. References, computed vacancy energies and ambiguous phases do not supply experimental points.
 

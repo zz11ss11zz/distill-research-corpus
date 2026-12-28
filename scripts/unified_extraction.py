@@ -116,14 +116,6 @@ def recover(root, archive, docs, batch):
                          example_protocols(root, archive, mapping))
     from marker_panels import reconcile_panels
     reconcile_panels(recovered, recovered_panels, mapping)
-    from sofc_chart_panels import gather, reconcile
-    charts = gather(root, docs, mapping, asr["plot_evidence"])
-    reconcile(charts, recovered, mapping)
-    from electrochem_panels import gather as electrochemical_charts
-    ivp, impedance = electrochemical_charts(root, docs, support, mapping, recovered)
-    for s in charts["arrhenius"]:
-        s["source"] = s["source_sha256"]
-        s["plot"] = {k:s[k] for k in ("page","figure","bitmap_index","frame_px","axes")}
     # Keep each source observation once. Linked plot/table evidence supplements its record.
     by_id = {r["observation_id"]: r for r in batch["records"]}
     links = defaultdict(list)
@@ -141,40 +133,11 @@ def recover(root, archive, docs, batch):
     batch["measurements"] = dict(
         scalar_observation_ids=scalar_ids, samples=mapping, unlinked_point_ids=extra,
         supporting_tables=support["tables"],
-        asr_table_evidence=asr["table_evidence"], asr_plot_evidence=asr["plot_evidence"]+charts["arrhenius"],
-        asr_time_series=charts["stability"], asr_bars=charts["bars"], curve_evidence=charts["curves"],
-        ivp_evidence=ivp, impedance_evidence=impedance,
+        asr_table_evidence=asr["table_evidence"], asr_plot_evidence=asr["plot_evidence"],
         reported_intervals=asr["reported_intervals"],
         **{k: recovered[k] for k in ("points", "author_fitted_components", "activation_energies",
                                     "supplement_inventory", "plot_evidence", "conflicts", "pending")})
-    curves = charts["curves"]
-    proof = [point["separation"] for group in impedance for point in group["points"] if "separation" in point]
-    batch["summary"].update(
-        separated_impedance_symbols=sum("previous_pixel" not in p for p in proof),
-        recentered_impedance_symbols=sum("previous_pixel" in p for p in proof),
-        impedance_bands_without_symbol=sum(
-            not band.get("intersecting_symbols") for group in impedance for band in group.get("visible_bands", [])
-        ),
-        ecr_partial_bounds=sum(len(s.get("visibility", {}).get("partial_ink", [])) for s in curves),
-        ecr_occlusions=sum(len(s.get("visibility", {}).get("occlusions", [])) for s in curves),
-        ecr_rendered_path_vertices=sum(
-            len(s["samples"]) for s in curves if s.get("acquisition") == "pdf_path_vertices"
-        ),
-        ecr_covered_path_vertices=sum(s["trace"].get("covered_vertices", 0) for s in curves),
-    )
-    batch["summary"].update(asr_chart_markers=sum(len(s["points"]) for s in charts["arrhenius"]),
-                            asr_time_markers=sum(len(s["points"]) for s in charts["stability"]),
-                            asr_bars=sum(len(s["points"]) for s in charts["bars"]),
-                            curve_series=len(charts["curves"]),
-                            ivp_series=len(ivp), ivp_pairs=sum(len(s["pairs"]) for s in ivp),
-                            impedance_series=len(impedance),
-                            impedance_symbols=sum(len(s["points"]) for s in impedance),
-                            nyquist_marker_series=sum(s["kind"]=="Nyquist" and bool(s["points"]) for s in impedance),
-                            impedance_band_intervals=sum(len(s.get("visible_bands", [])) for s in impedance),
-                            bode_phase_series=sum(s["kind"]=="Bode_phase" for s in impedance),
-                            overlap_samples=sum(s["trace"].get("overlap_audit", {}).get("additional_samples", 0)
-                                                for s in charts["curves"]),
-                            scalar_observations=len(scalar_ids), recovered_points=len(recovered["points"]),
+    batch["summary"].update(scalar_observations=len(scalar_ids), recovered_points=len(recovered["points"]),
                             unlinked_points=len(extra), conflicts=len(recovered["conflicts"]),
                             pending_items=len(recovered["pending"]))
 
@@ -248,8 +211,8 @@ def run(args, parser, pipeline, tmp, source, dest):
 
 def extract(args, parser, pipeline):
     try:
-        import rapidocr_onnxruntime  # noqa: F401 - check runtime imports before staging
-        import cv2  # noqa: F401 - check native dependencies too
+        import rapidocr_onnxruntime
+        import cv2
     except ImportError:
         parser.error("Install requirements-vision.txt before extracting experimental data")
     from experimental_batch import exclusive_batch
