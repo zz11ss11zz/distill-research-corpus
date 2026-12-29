@@ -23,6 +23,7 @@
   <a href="#overview">Overview</a> ·
   <a href="#architecture">Architecture</a> ·
   <a href="#quick-start">Quick Start</a> ·
+  <a href="#inspect-preparation-routes">Preparation routes</a> ·
   <a href="#use-your-own-project">Project Profiles</a> ·
   <a href="#outputs-and-trust-boundary">Evidence</a> ·
   <a href="#development">Development</a>
@@ -68,6 +69,10 @@ The core does not assume a particular project folder name or chemistry. The SOFC
 
 ## Quick start
 
+**Windows distribution** · [Download the v1.0.7 ZIP](https://github.com/zz11ss11zz/distill-research-corpus/releases/download/v1.0.7/distill-research-corpus-v1.0.7.zip) · [中文快速入门](docs/v1.0.7/README.md) · [PDF](docs/v1.0.7/安装与使用说明.pdf) · [HTML source](docs/v1.0.7/安装与使用说明.html)
+
+For the bundled workflow, extract the ZIP and start in `SOFC-1.0.7/`. Open the included HTML guide locally to copy commands. The commands below use the repository root or the extracted `distill-research-corpus/` subfolder.
+
 ## ZIP and directory extraction in 1.0.7
 
 For supporting PDFs and Word documents, inspect the unique-title link and each table outcome in `measurements.supplement_inventory`. Fitted XPS rows live in `measurements.supporting_tables`. Calibrated conductivity and ECR markers carry pixel positions, reading bounds and plot-to-point links. See [supported formats and limits](references/automatic-properties.md).
@@ -82,6 +87,31 @@ python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 The previous run_sofc_archive.py name delegates to the same CLI. No target compositions are required. The ZIP-specific --local-only and --validate-only flags and separate ASR and property exports are retired from this interface. Keep 1.0.4 for replay of older archives. A custom local reader can still be selected through DISTILL_PDF_READER. Optional --cache-dir enables private reading cache reuse outside the output directory. An unchanged cache may avoid reading, but it is not a guarantee of offline execution.
 
 The only delivered artifact is experimental_results.json. The successful batch retains records, coverage, preparation_steps, pending_scope, excluded_scope, paper_runs and source paths. sources lists input members and source hashes where available. measurement_inventory is embedded. measurements contains the sample map, scalar_observation_ids, points, unlinked_point_ids, table and plot evidence, fitted components, activation energies, conflicts and pending items. Link points by observation_ids. Unlinked points are additional candidates to review for overlap. Never add the point count to the number of records. Distinguish D_tracer and k_tracer from Dchem and kchem. The sample index is conservative. Unsupported and ambiguous series remain open for review.
+
+## Inspect preparation routes
+
+Both `--pdf-dir` and `--archive` extract preparation steps from the authors' methods alongside measurements. No extra flag is needed. A step may be recorded even when there is no associated property value. Open `experimental_results.json` and check these fields.
+
+| Field | What to look for |
+|---|---|
+| `preparation_steps` | Filter `stage` by `material_synthesis` for precursor ratios, pH, drying and calcination, `electrode_fabrication` for ink composition, milling, coating and electrode firing, or `cell_assembly` for casting, pressing, co-firing and current collectors. |
+| `test_preparation_steps` | Test contacts, specimen preparation and specimen dimensions. A `record_kind` of `test_specimen_description` supports a description only. Do not infer a fabrication method from it. |
+| `pending_preparation_steps` | Operations whose purpose remains ambiguous or conflicting. Review the cited passage before assigning them to a route. |
+| `summary.preparation_counts` | Counts by group. Several samples can share operations. Count formulations and measurements separately. |
+
+Set the first line to the actual file path. This PowerShell example reads the existing result locally and shows the group counts, stage counts and first preparation record.
+
+~~~powershell
+$file = ".\run\experimental_results.json"
+$r = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+$r.summary.preparation_counts | Format-List
+$r.preparation_steps | Group-Object stage | Format-Table Name, Count
+$r.preparation_steps | Select-Object -First 1 | ConvertTo-Json -Depth 12
+~~~
+
+Check `source_path` and `sample` first. Keep batches and controls separate. Within one route, use `sequence` when available. Read `method`, `inputs` and `conditions` for the reported operation, ingredients, heated object, temperature, duration, atmosphere or milling speed. Verify `quote` on the physical PDF `page`. When `status` is `preparation_fields_missing`, inspect `missing_fields`. A `source_quote` entry means the automatic check could not match the passage on that page.
+
+For example, keep powder calcination at 1000 °C for 5 h separate from electrode firing at 1000 °C for 2 h. Where present, check `electrode_firing_temperature_C` and `electrode_firing_duration_h` in `records[].conditions` against the specimen and cell configuration. Verify the measurement temperature separately. Some steps have no reliable link to a measurement. An empty group warrants checking the original methods for omissions.
 
 The following maintenance sections apply to --root projects.
 

@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SOFC 文献实验数据提取工具 · v1.0.7 安装与使用说明</title>
+<style>
+@page {size:A4;margin:0}
+*{box-sizing:border-box}
+:root{--ink:#142e43;--muted:#476071;--accent:#006a62;--rule:#cfdee2;--wash:#eaf5f2}
+body{margin:0;background:#e8eef1;color:var(--ink);font:15px/1.62 "Microsoft YaHei","PingFang SC","Noto Sans CJK SC",sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+article{position:relative;background:white;margin:24px auto;width:210mm;min-height:297mm;padding:13mm 16mm 21mm;box-shadow:0 5px 20px #10273812}
+header,footer{display:flex;align-items:center;justify-content:space-between;color:var(--muted);font-size:12px;letter-spacing:.5px}
+header{border-top:4px solid var(--accent);padding:11px 0 0}
+header b{color:var(--accent);font-weight:700;letter-spacing:1px}
+footer{position:absolute;bottom:11mm;left:16mm;right:16mm;border-top:1px solid var(--rule);padding-top:10px}
+footer b{color:var(--accent);font:700 14px Consolas,monospace}
+h1{margin:22px 0 9px;font-size:29px;letter-spacing:.2px;line-height:1.35}
+h2{margin:22px 0 7px;line-height:1.4;font-size:18px}
+h2 em{font:700 15px Consolas,monospace;color:var(--accent);padding-right:10px}
+p{margin:6px 0}
+.lead{color:var(--muted);font-size:15px;line-height:1.72}
+.note{margin:13px 0;padding:11px 14px;background:var(--wash);border-left:3px solid var(--accent);font-size:14px}
+.note b,.teal{color:var(--accent)}
+.warn{background:#fff5e2;border-color:#b76d12}
+.warn b{color:#874c00}
+.minor{font-size:13px;color:var(--muted)}
+code,pre{font:14px/1.55 Consolas,"Cascadia Mono","Microsoft YaHei",monospace;font-variant-ligatures:none}
+code{color:#005b55;overflow-wrap:anywhere}
+pre{margin:9px 0;padding:11px 14px;border-radius:5px;color:#f7fafb;background:#173649;white-space:pre;overflow:auto;font-size:13.6px;tab-size:2;user-select:all}
+pre.tree{color:#15374a;background:#f0f5f7;line-height:1.6;user-select:text}
+a{color:var(--accent);text-underline-offset:3px}
+table{border-collapse:collapse;margin:10px 0;width:100%;font-size:14px;line-height:1.56}
+td,th{text-align:left;vertical-align:top;padding:8px 9px;border-bottom:1px solid var(--rule)}
+th{background:#eaf1f4;color:#345266;font-weight:600}
+td:first-child{font-weight:600;width:30%}
+td code{font-size:13.3px}
+ol{padding-left:21px;margin:8px 0}li{margin:6px 0}li::marker{color:var(--accent);font-weight:bold}
+.prompt{margin-top:9px;padding:11px 14px;border:1px solid var(--rule);border-radius:5px;background:#f6f9fa;font-size:14px;user-select:all}
+.wide td:first-child{width:36%}
+nav{font-size:13px;margin-top:14px;display:flex;gap:18px;flex-wrap:wrap}
+@media print{
+body{background:white;font-size:14px;line-height:1.54}
+article{box-shadow:none;margin:0;break-after:page;min-height:296.7mm;padding:12mm 15mm 20mm}
+article:last-child{break-after:auto}
+footer{left:15mm;right:15mm}
+h1{margin:17px 0 7px}h2{margin:16px 0 6px}
+.lead{font-size:14px;line-height:1.62}
+pre{overflow:visible;padding:9px 13px;line-height:1.46}
+td,th{padding:7px 8px}table{line-height:1.5}
+.note{margin:11px 0;padding:9px 13px}
+#read td{padding:6px 8px;font-size:13.5px}
+}
+@media screen and (max-width:800px){article{width:100%;min-height:0;padding:18px 5%;margin:0 auto 16px}h1{font-size:25px}header{letter-spacing:0}footer{position:static;margin-top:24px}pre{font-size:13px}td,th{padding:7px 5px;overflow-wrap:anywhere}table{font-size:13px}nav{gap:10px}}
+</style>
+</head>
+<body>
+<article id="install">
+<header><b>SOFC　/　安装与使用说明</b><span>Windows 64 位　·　v1.0.7</span></header>
+<h1>SOFC 文献实验数据提取工具</h1>
+<p class="lead">从论文中提取材料合成、电极制备、电池组装和测试制样信息。每批生成一份 JSON，保留工艺步骤、性能数据、实验条件和原文页码，便于按样品回查。</p>
+<nav><a href="#install">01　安装环境</a><a href="#run">02　首次提取</a><a href="#read">03　核对结果</a><a href="#process">04　查看工艺</a><a href="#help">05　排查问题</a></nav>
+<div class="note warn"><b>先确认资料授权。</b>默认流程通过已登录的 Codex CLI 将正文逐页文本和图像发送至 OpenAI 模型服务，可能消耗账户额度。按第 2 页方式放置的补充材料由本地程序处理。未获授权的资料请勿放入输入目录。安装包不含账号、论文或预装的运行环境。</div>
+<h2><em>01</em>准备三项工具</h2>
+<p>在可联网的 Windows 电脑上进行。已有相应工具时可直接检查版本。下表中的链接可打开官方安装页面。</p>
+<table>
+<tr><th>所需工具</th><th>安装方式</th></tr>
+<tr><td><a href="https://www.python.org/downloads/windows/">Python 3.12 或 3.11</a></td><td>安装 64 位版本，确保可在终端运行 <code>python</code>。本文以 3.12 为例。</td></tr>
+<tr><td><a href="https://developers.openai.com/codex/cli/">Codex CLI</a></td><td>按官方 Windows 指引安装命令行工具。准备可使用 Codex 的账户。</td></tr>
+<tr><td><a href="https://github.com/BurntSushi/ripgrep#installation">ripgrep（rg）</a></td><td>用于列出输入文件。有 WinGet 时可在 PowerShell 运行<br><code>winget install BurntSushi.ripgrep.MSVC</code></td></tr>
+</table>
+<h2><em>02</em>解压并检查环境</h2>
+<p>在本机可写目录完整解压交付包。打开包含 <code>distill-research-corpus</code> 和本说明的 <b>SOFC-1.0.7</b> 文件夹，在资源管理器地址栏输入 <code>powershell</code> 并按回车。依次运行下列命令。</p>
+<pre id="precheck">python --version
+rg --version
+codex --version
+codex login status</pre>
+<p>前三条应显示版本。若未登录，运行 <code>codex login</code> 并按提示完成<a href="https://developers.openai.com/codex/auth/">登录</a>，再检查状态。若某条命令无法识别，请先按第 5 页处理。</p>
+<h2><em>03</em>安装本工具的 Python 依赖</h2>
+<pre id="setup">python -m venv .venv
+$req = ".\distill-research-corpus\requirements-vision.txt"
+.\.venv\Scripts\python.exe -m pip install --no-cache-dir -r $req
+.\.venv\Scripts\python.exe -m pip check</pre>
+<p class="minor">看到 <code>No broken requirements found.</code> 后进入第 2 页。创建环境和安装依赖通常只需一次。无需激活环境或更改 PowerShell 执行策略。长命令请从 HTML 版整行复制。</p>
+<footer><span>distill-research-corpus　·　v1.0.7</span><b>01 / 05</b></footer>
+</article>
+<article id="run">
+<header><b>SOFC　/　首次提取</b><span>Windows PowerShell　·　v1.0.7</span></header>
+<h1>先用一篇正文试跑</h1>
+<p class="lead">选择一篇已获授权、有可选文字和实验方法章节的 PDF。首次可不放补充材料。工艺和性能在同一次运行中提取，无需额外参数。</p>
+<h2><em>01</em>按下面的层级放置文件</h2>
+<pre class="tree">SOFC-1.0.7\
+  distill-research-corpus\    原版程序，保持目录结构不变
+  .venv\                      安装后自动生成
+  papers\                     每次只放本批要处理的资料
+    Article-A.pdf             正文直接放在 papers 下
+    SI\                       可选，放补充 PDF、DOCX 或 XLSX
+      Article-A-SI.pdf
+      Article-A-data.xlsx</pre>
+<p>示例文件名仅说明位置，保留原始文件名即可。子文件夹中的 PDF 默认归为补充材料。文件名中独立出现 <code>SI</code>、<code>supplement</code> 或“附录”等字样也可能触发此分类。补充 PDF、Word 的自动归属依赖可唯一匹配的论文标题，建议保留标题页。</p>
+<h2><em>02</em>确认输入后运行</h2>
+<p>从 <b>SOFC-1.0.7</b> 文件夹打开 PowerShell。先列出输入，确认没有混入其他资料。若提示配置了自定义阅读器，请先联系管理员核实。</p>
+<pre id="inputcheck">Get-ChildItem .\papers -File -Recurse | Select-Object -ExpandProperty FullName
+Test-Path Env:DISTILL_PDF_READER</pre>
+<p>第二条应显示 <code>False</code>。确认允许处理这些文件后，整段运行下方命令。程序使用内置 SOFC 配置、自动并发和严格复核。每次运行按时间新建结果目录。</p>
+<pre id="runfolder">$env:PYTHONUTF8 = "1"
+$py = ".\.venv\Scripts\python.exe"
+$app = ".\distill-research-corpus\scripts\run_incremental_distillation.py"
+$out = Join-Path $PWD ("results\" + (Get-Date -Format "yyyyMMdd-HHmmss"))
+&amp; $py $app --pdf-dir .\papers --output $out --verification strict
+$exitCode = $LASTEXITCODE</pre>
+<p>终端会显示 <code>Primary PDFs</code> 和处理进度。列出文件后程序会继续运行，不会停下等待确认。请保持窗口打开，等命令提示符重新出现，再按第 3 页核对结果。</p>
+<div class="note"><b>改用 ZIP 输入时</b>　将 <code>papers.zip</code> 放在说明文件旁，正文 PDF 位于压缩包顶层，补充材料放在包内的 <code>SI/</code>。仅把上方 <code>--pdf-dir .\papers</code> 替换为 <code>--archive .\papers.zip</code>。不要在压缩包内再套一层总目录。</div>
+<footer><span>distill-research-corpus　·　v1.0.7</span><b>02 / 05</b></footer>
+</article>
+<article id="read">
+<header><b>SOFC　/　核对结果</b><span>实验数据与原文证据　·　v1.0.7</span></header>
+<h1>确认任务成功，再读数值</h1>
+<p class="lead">运行结束后，在刚才的 PowerShell 窗口执行下方命令。换了窗口时，可直接到 <code>results</code> 下找到本次时间目录，使用文本编辑器打开 <code>experimental_results.json</code>。</p>
+<pre id="checkresult">$exitCode
+$file = Join-Path $out "experimental_results.json"
+$file
+if (Test-Path $file) {
+    $r = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+    $r | Format-List status, skill_version, verification
+    $r.summary | Format-List source_count, sources_read, record_count
+    $r.sources | Format-List member, role, status
+}</pre>
+<div class="note"><b>试跑通过标准</b>　退出码为 <code>0</code>，任务状态为 <code>complete</code>，版本为 <code>1.0.7</code>，模式为 <code>strict</code>。单篇试跑时 <code>source_count</code> 和 <code>sources_read</code> 均为 1。逐个核对文件名，正文角色为 <code>paper</code>，附件为 <code>supplement</code>。</div>
+<h2>按问题查找结果</h2>
+<table class="wide">
+<tr><th>JSON 字段</th><th>如何使用</th></tr>
+<tr><td><code>records</code></td><td>先看 <code>sample</code>、<code>property</code>、<code>value</code> 和 <code>unit</code>，再看 <code>conditions</code>、<code>page</code> 和 <code>evidence</code>。页码按 PDF 文件的物理页计，从 1 开始。</td></tr>
+<tr><td><code>coverage</code><br><code>pending_scope</code><br><code>excluded_scope</code></td><td>查看各性质的覆盖状态、范围待定项以及排除原因。某项没有数值时，先查原文是否只在图表或附件中报告。</td></tr>
+<tr><td><code>measurements</code> 下的<br><code>points</code> 和<br><code>scalar_observation_ids</code></td><td>用测点的 <code>observation_ids</code> 查主记录的 <code>observation_id</code>。标量索引可能包含未关联测点的数值。两种计数不能相加。</td></tr>
+<tr><td><code>measurements</code> 下的<br><code>supplement_inventory</code><br>和 <code>plot_evidence</code></td><td>核对附件归属、表格读取和读图误差。附件列入清单不代表数据已全部提取。未关联的测点需另查重复。</td></tr>
+<tr><td><code>comparison_status</code><br><code>missing_conditions</code><br><code>review_reasons</code></td><td>在主记录中查自动检查结果、缺失条件和待核原因。即使标为 <code>auto_verified</code>，用于筛选或论文引用前仍须核对原文。</td></tr>
+</table>
+<h2>如何核对一条 650 °C 电阻数据</h2>
+<p>先确认 650 °C 是测试温度，再核对配方、电极角色、气氛及电池结构。区分总极化电阻、高低频分量和欧姆电阻，检查作者是否已做面积归一化或对称电池折半。条件不明时保留原值并标为待核。</p>
+<footer><span>distill-research-corpus　·　v1.0.7　 /　 <a href="#process">下一页查看工艺步骤</a></span><b>03 / 05</b></footer>
+</article>
+<article id="process">
+<header><b>SOFC　/　查看工艺</b><span>制备流程与证据　·　v1.0.7</span></header>
+<h1>按样品还原制备流程</h1>
+<p class="lead">打开 <code>experimental_results.json</code>。即使某一步没有对应的性能数值，也可能有独立的工艺记录。先分清制备对象，再按同一篇论文、同一样品和批次整理步骤。</p>
+<h2><em>01</em>每个阶段能查到什么</h2>
+<table class="wide">
+<tr><th>阶段与标识</th><th>可查的操作与参数，取决于论文报告内容</th></tr>
+<tr><td>材料合成<br><code>material_synthesis</code></td><td>前驱体及配比、溶剂与络合剂、pH、搅拌、凝胶、干燥、预烧、粉体煅烧温度、时间和气氛。</td></tr>
+<tr><td>电极制备<br><code>electrode_fabrication</code></td><td>浆料配方、添加剂、球磨转速与时间、喷涂方式、沉积位置、电极尺寸及电极层烧结条件。</td></tr>
+<tr><td>电池组装<br><code>cell_assembly</code></td><td>电解质压片和致密化、流延与叠层顺序、共压、半电池共烧、集流体安装。</td></tr>
+<tr><td>测试制样<br><code>test_preparation</code></td><td>电导率测试条、相容性试样、测试用接触电极等。仅描述形状或尺寸时，不能推断成型方法。</td></tr>
+</table>
+<h2><em>02</em>查看数量和第一条制备记录</h2>
+<p>接着第 3 页在同一窗口运行。前三类在 <code>preparation_steps</code>，测试制样及试样描述在 <code>test_preparation_steps</code>，用途未确定的步骤在 <code>pending_preparation_steps</code>。</p>
+<pre id="processcheck">$r.summary.preparation_counts | Format-List
+$r.preparation_steps | Group-Object stage | Format-Table Name, Count
+$r.preparation_steps | Select-Object -First 1 | ConvertTo-Json -Depth 12</pre>
+<p class="minor">要查其他两组，将最后一行的 <code>preparation_steps</code> 换成对应字段名。若没有输出，先核对该组数量。步骤数与性能记录数分开统计。</p>
+<h2><em>03</em>区分同温度下的两次热处理</h2>
+<div class="note"><b>读数示例</b>　某粉体在 1000 °C 煅烧 5 h。制成浆料并喷涂到电解质两面后，电极层在 1000 °C 烧结 2 h。两次加热的对象不同，应保留为两步。两者都不能当作性能测试温度。</div>
+<p>用 <code>source_path</code>、<code>sample</code> 和 <code>sequence</code> 核对来源、样品与顺序。看 <code>method</code>、<code>inputs</code>、<code>conditions</code> 中的方法、原料与条件，再按 <code>page</code> 和 <code>quote</code> 回查原文。</p>
+<p>逐项检查 <code>missing_fields</code>。其中 <code>source_quote</code> 表示引文未自动匹配。关联性能前还须核对电池结构和受热对象，不能把同文中的工艺套用到全部测点。</p>
+<footer><span>distill-research-corpus　·　v1.0.7</span><b>04 / 05</b></footer>
+</article>
+<article id="help">
+<header><b>SOFC　/　排查问题</b><span>安装、读取与复核　·　v1.0.7</span></header>
+<h1>遇到问题时从这里查</h1>
+<p class="lead">优先使用单篇正文定位问题。重跑前确认输入范围和账户额度，保留上一次输出，便于比较。</p>
+<table>
+<tr><th>现象</th><th>建议操作</th></tr>
+<tr><td>找不到命令或文件</td><td>确认当前文件夹内有 <code>distill-research-corpus</code>。安装工具后重新打开 PowerShell。若 <code>python</code> 不可用而 <code>py -3.12 --version</code> 正常，可用 <code>py -3.12 -m venv .venv</code> 创建环境。</td></tr>
+<tr><td>依赖安装失败</td><td>检查网络、单位软件源和 Python 版本。确认安装的是 <code>requirements-vision.txt</code>，再运行第 1 页的安装及 <code>pip check</code> 命令。解压位置改变后应在新目录重建环境。</td></tr>
+<tr><td>无法登录或读取被拒绝</td><td>在执行提取的同一账户下检查 <code>codex login status</code>。未登录时按第 1 页操作。若运行环境限制访问，请由管理员核查。不向他人提供登录凭据。</td></tr>
+<tr><td>找不到正文或篇数偏少</td><td>确认正文在输入根目录，检查文件名是否含补充材料标记。相同内容的 PDF 会去重，查看 <code>sources</code> 的 <code>alias</code> 状态。不要把含有附件的整个资料库当作输入。</td></tr>
+<tr><td>扫描页无法识别</td><td>优先使用有可选文字的原始 PDF。扫描版自动 OCR 另需 Windows PowerShell、相应 OCR 语言组件和可从终端调用的 Poppler <code>pdftoppm</code>。</td></tr>
+<tr><td>长时间等待、超时或限流</td><td>一篇论文可能分多批初读和复核，等待期间不必重复启动。若最终失败，核对网络和额度后缩小批次，可在提取命令末尾加入 <code>--workers 1</code>。未指定缓存时，重跑会再次调用阅读器。</td></tr>
+<tr><td>附件或曲线数据不全</td><td>检查附件标题和 <code>parent_sha256</code>、<code>tables_read</code>。部分表格及电导率、弛豫图中的离散标记可识别。复杂图例、连续曲线或遮挡区域仍需对照原图处理。</td></tr>
+</table>
+<h2>也可让 Codex 协助运行</h2>
+<p>完成第 1 页安装后，在 Codex 中打开 <b>SOFC-1.0.7</b> 文件夹。可直接引用包内的 <code>SKILL.md</code>，无需覆盖已有的全局工具。以下示例适用于已获授权的一篇正文。</p>
+<div class="prompt">请使用当前目录的 distill-research-corpus/SKILL.md 和 .venv 环境，确认 VERSION 为 1.0.7。列出 papers 中的正文与补充材料，等我确认后再通过 Codex CLI 严格提取，SI 仅本地处理。将结果写入 results 下的新目录，核对退出码、状态和正文篇数。按论文和样品列出制备步骤、条件、页码和缺失参数，单列测试制样及用途待定项。告诉我结果路径。</div>
+<p class="minor">需要协助时，请提供工具版本、失败步骤和脱敏后的报错。不要附带未授权论文、账户信息、私钥、缓存或完整日志。</p>
+<footer><span>distill-research-corpus　·　v1.0.7</span><b>05 / 05</b></footer>
+</article>
+</body></html>
