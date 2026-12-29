@@ -23,6 +23,7 @@
   <a href="#概述">概述</a> ·
   <a href="#架构">架构</a> ·
   <a href="#快速开始">快速开始</a> ·
+  <a href="#提取与核对制备工艺">制备工艺</a> ·
   <a href="#接入自己的项目">项目配置</a> ·
   <a href="#输出与证据边界">证据边界</a> ·
   <a href="#开发与测试">开发与测试</a>
@@ -70,6 +71,10 @@
 
 ## 快速开始
 
+**Windows 交付包** · [下载 v1.0.7 完整 ZIP](https://github.com/zz11ss11zz/distill-research-corpus/releases/download/v1.0.7/distill-research-corpus-v1.0.7.zip) · [快速入门](docs/v1.0.7/README.md) · [PDF 说明书](docs/v1.0.7/安装与使用说明.pdf) · [HTML 源文件](docs/v1.0.7/安装与使用说明.html)
+
+使用交付包时，请在解压后的 `SOFC-1.0.7/` 目录打开 HTML 说明书复制命令，第 4 页介绍工艺查询。下面的命令以仓库根目录或包内的 `distill-research-corpus/` 程序子目录为起点。
+
 1.0.7 在本地用唯一匹配的论文标题关联 PDF 和 Word 补充材料。请检查 `measurements.supplement_inventory` 中的归属和逐表状态。XPS 拟合峰面积与结合能保存在 `measurements.supporting_tables`。部分电导率和 ECR 图可按标记读数，保留坐标轴、像素和读图误差估计。请按 `linked_point_id` 核对同一数据在图和正文中的重合，避免重复计数。
 
 ZIP 和文件夹共用同一条流程。正文保留论文原文件名并放在根目录，补充 PDF、XLSX、DOCX 放在 SI 子目录。无需提供目标配方。先确认文件分类和上传授权。内置阅读器通过已登录的 Codex CLI 发送正文分页文本和图片，补充材料仅在本地处理。可通过 DISTILL_PDF_READER 指定本地阅读器。
@@ -95,6 +100,31 @@ python scripts/run_incremental_distillation.py --pdf-dir papers --output run
 - measurements 中同时保留样品映射、图表证据、补充文件清单、拟合分量、活化能、冲突与待核事项。连续曲线、缺失图例、未知材料或复杂表格可能需要人工核查。不要把模型候选直接视为已核实事实。
 - 子目录内的 PDF 和常见 SI 文件名默认作为补充材料。若正文位于子目录，用 --pdf-source-list 指定只含获授权正文相对路径的 JSON 数组。显式清单优先，未列入的 PDF 将跳过。不要将 SI 列入正文清单。
 - 默认自动清理中间文件。如需断点复用，可在输出目录之外指定 --cache-dir 保存私有阅读缓存。缓存未命中仍会调用阅读器。
+
+## 提取与核对制备工艺
+
+使用 `--pdf-dir` 或 `--archive` 提取正文时，v1.0.7 同时查找作者实际报告的制备步骤。无需另加工艺参数或提供目标配方。即使没有对应性能数值，工艺也可单独保留。可在 `experimental_results.json` 中查看以下字段。
+
+| 字段 | 内容 |
+|---|---|
+| `preparation_steps` | 通过 `stage` 区分材料合成 `material_synthesis`、电极制备 `electrode_fabrication` 和电池组装 `cell_assembly`。可包含前驱体配比、络合和 pH、干燥与煅烧、浆料配方、球磨、涂覆、流延、共压和烧结制度。 |
+| `test_preparation_steps` | 表征专用制样、接触电极和试样尺寸。若 `record_kind` 为 `test_specimen_description`，仅有试样描述，不能据此推断制备方法。 |
+| `pending_preparation_steps` | 工艺用途不明确或证据冲突的记录，需按原文判定。 |
+| `summary.preparation_counts` | 各组记录数。共用流程可能按样品重复出现，不能用步骤数估算配方数或性能测点数。 |
+
+在 PowerShell 中将第一行路径改为实际结果路径。以下命令仅查询现有文件，依次显示分组数量、阶段统计和第一条制备记录。
+
+~~~powershell
+$file = ".\run\experimental_results.json"
+$r = Get-Content -LiteralPath $file -Raw -Encoding UTF8 | ConvertFrom-Json
+$r.summary.preparation_counts | Format-List
+$r.preparation_steps | Group-Object stage | Format-Table Name, Count
+$r.preparation_steps | Select-Object -First 1 | ConvertTo-Json -Depth 12
+~~~
+
+先核对 `source_path` 和 `sample`，分开不同论文、样品、批次与对照组。若有 `sequence`，按同一工艺路线的步骤顺序整理。`method`、`inputs` 和 `conditions` 分别给出方法、投入物和条件。具体条件随原文而异，可包含受热对象、温度、保温时间、气氛或球磨转速。按 `page` 和 `quote` 回查原文。`preparation_fields_missing` 表示有字段待补或待核，详见 `missing_fields`。其中 `source_quote` 表示引文未自动匹配到该页。
+
+例如，粉体煅烧 1000 °C、5 h，电极层烧结 1000 °C、2 h，应分两步记录。检查 `records[].conditions` 中实际给出的 `electrode_firing_temperature_C` 和 `electrode_firing_duration_h`，再核对样品、电池结构和测试温度。工艺与性能可能只有部分关联。组内为空时回查实验方法，不能据此断言作者未报告。
 
 以下项目维护说明仅适用于 --root，单次文献提取无需建立项目。
 
